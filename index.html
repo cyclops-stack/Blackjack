@@ -50,8 +50,7 @@
             </div>
 
             <div class="player-area">
-              <div class="hand-row player-hand" id="player-hand" aria-label="Your hand"></div>
-              <div class="hand-total" id="player-total" aria-live="polite"></div>
+              <div class="player-hands" id="player-hands" aria-label="Your hand"></div>
               <div class="seat-label player-seat">
                 <span class="seat-icon player-icon" aria-hidden="true">♟</span>
                 <div><span class="seat-name">YOU</span><span class="seat-note">Your move</span></div>
@@ -96,6 +95,7 @@
               <button class="action-button secondary" id="hit-button" type="button" disabled><span class="button-shortcut">H</span> Hit</button>
               <button class="action-button secondary" id="stand-button" type="button" disabled><span class="button-shortcut">S</span> Stand</button>
               <button class="action-button secondary double-button" id="double-button" type="button" disabled><span class="button-shortcut">D</span> Double</button>
+              <button class="action-button secondary" id="split-button" type="button" disabled><span class="button-shortcut">P</span> Split</button>
               <button class="action-button primary" id="deal-button" type="button"><span id="deal-button-text">Deal cards</span><span class="button-arrow" aria-hidden="true">→</span></button>
             </div>
             <span class="control-footnote action-hint" id="action-hint">Choose your wager, then deal</span>
@@ -124,7 +124,7 @@
       <p>Get closer to 21 than the dealer without going over. Number cards count as shown, face cards count as 10, and aces count as 1 or 11.</p>
       <div class="rule-list">
         <div><span class="rule-number">01</span><p><strong>Place a bet</strong><br>Choose a wager from $25 to $500.</p></div>
-        <div><span class="rule-number">02</span><p><strong>Make your move</strong><br>Hit for another card, stand to hold, or double your bet and take one final card.</p></div>
+        <div><span class="rule-number">02</span><p><strong>Make your move</strong><br>Hit for another card, stand to hold, double for one final card, or split a matching pair once into two hands with a second bet.</p></div>
         <div><span class="rule-number">03</span><p><strong>Beat the dealer</strong><br>The dealer draws to 17. A natural blackjack pays 3:2; a tie returns your bet.</p></div>
       </div>
       <p class="dialog-note">This is a casual game using virtual chips only. No real money is involved.</p>

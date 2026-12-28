@@ -19,5 +19,6 @@ Then visit [http://localhost:8000](http://localhost:8000).
 - The dealer stands on 17.
 - A two-card blackjack pays 3:2. A tie returns the wager.
 - Double doubles your wager and gives you one final card.
+- Split matching ranks once per round into two hands by placing an additional wager. Split aces receive one card each and stand.
 
 Your virtual-chip balance and session statistics are saved in your browser. Select **Reset session** to start over.
