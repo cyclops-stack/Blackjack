@@ -1,0 +1,23 @@
+# The Green Room — Blackjack
+
+A responsive, browser-based blackjack game built with vanilla HTML, CSS, and JavaScript. Play with virtual chips; no account, dependencies, or real money required.
+
+## Play
+
+Open `index.html` in a modern browser, or serve this folder locally:
+
+```sh
+python3 -m http.server 8000
+```
+
+Then visit [http://localhost:8000](http://localhost:8000).
+
+## Rules
+
+- Get closer to 21 than the dealer without going over.
+- Number cards count as shown, face cards count as 10, and aces count as 1 or 11.
+- The dealer stands on 17.
+- A two-card blackjack pays 3:2. A tie returns the wager.
+- Double doubles your wager and gives you one final card.
+
+Your virtual-chip balance and session statistics are saved in your browser. Select **Reset session** to start over.
