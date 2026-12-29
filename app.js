@@ -10,6 +10,8 @@ const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 const MIN_BET = 25;
 const MAX_BET = 500;
 const BET_STEP = 25;
+const CARD_DEAL_DURATION = 540;
+const CARD_DEAL_PAUSE = 150;
 
 const elements = {
   balance: document.querySelector("#balance"),
@@ -19,6 +21,7 @@ const elements = {
   betUp: document.querySelector("#bet-up"),
   dealerHand: document.querySelector("#dealer-hand"),
   dealerTotal: document.querySelector("#dealer-total"),
+  cardShoe: document.querySelector("#card-shoe"),
   playerHands: document.querySelector("#player-hands"),
   message: document.querySelector("#round-message"),
   messageText: document.querySelector("#message-text"),
@@ -50,6 +53,8 @@ const state = {
   activeHandIndex: 0,
   splitUsed: false,
   animateInitialDeal: false,
+  pendingDeal: null,
+  cardAnimation: Promise.resolve(),
   stats: { wins: 0, losses: 0, pushes: 0 },
 };
 
@@ -119,20 +124,19 @@ function isBlackjack(hand) {
   return hand.length === 2 && handValue(hand) === 21;
 }
 
-function cardMarkup(card, hidden = false, index = 0, animate = false) {
-  const animationDelay = animate && index > 0 ? ` style="animation-delay:${index * 160}ms"` : "";
-  if (hidden) return `<div class="playing-card card-back" aria-label="Face-down card"${animationDelay}></div>`;
+function cardMarkup(card, hidden = false, attributes = "") {
+  if (hidden) return `<div class="playing-card card-back"${attributes} aria-label="Face-down card"></div>`;
   const face = ["J", "Q", "K"].includes(card.rank);
   const faceMark = { J: "J", Q: "Q", K: "K" }[card.rank];
-  return `<div class="playing-card ${card.color === "red" ? "card-red" : ""} ${face ? "card-face" : ""}" aria-label="${card.rank} of ${card.suit === "♠" ? "spades" : card.suit === "♥" ? "hearts" : card.suit === "♦" ? "diamonds" : "clubs"}"${animationDelay}>
+  return `<div class="playing-card ${card.color === "red" ? "card-red" : ""} ${face ? "card-face" : ""}"${attributes} aria-label="${card.rank} of ${card.suit === "♠" ? "spades" : card.suit === "♥" ? "hearts" : card.suit === "♦" ? "diamonds" : "clubs"}">
     <span class="card-corner">${card.rank}<span>${card.suit}</span></span>
     <span class="card-center" aria-hidden="true">${face ? faceMark : card.suit}</span>
   </div>`;
 }
 
-function renderHand(container, hand, hiddenIndex = -1, animate = false) {
+function renderHand(container, hand, hiddenIndex = -1) {
   container.innerHTML = hand.map((card, index) =>
-    cardMarkup(card, index === hiddenIndex, index, animate)
+    cardMarkup(card, index === hiddenIndex, `data-card-index="${index}"`)
   ).join("");
 }
 
@@ -147,11 +151,11 @@ function canSplit(hand = state.playerHands[state.activeHandIndex]) {
     hand.cards[0].rank === hand.cards[1].rank && state.bankroll >= hand.wager;
 }
 
-function renderPlayerHands(animate) {
+function renderPlayerHands() {
   elements.playerHands.innerHTML = state.playerHands.map((hand, index) => {
-    const active = state.phase === "player" && index === state.activeHandIndex;
+    const active = ["player", "dealing"].includes(state.phase) && index === state.activeHandIndex;
     const cards = hand.cards.map((card, cardIndex) =>
-      cardMarkup(card, false, cardIndex, animate)
+      cardMarkup(card, false, `data-hand-index="${index}" data-card-index="${cardIndex}"`)
     ).join("");
     return `<div class="player-hand-slot${active ? " active-hand" : ""}" aria-label="Hand ${index + 1}">
       <span class="hand-caption">${active ? "YOUR TURN · " : ""}HAND ${index + 1} · $${hand.wager}</span>
@@ -175,26 +179,76 @@ function render() {
   elements.betCard.style.pointerEvents = isBetting ? "auto" : "none";
   elements.dealButton.disabled = isBetting && !canBet;
   elements.dealButtonText.textContent = isBetting ? "Deal cards" : state.phase === "settled" ? "New hand" : "Hand in play";
-  elements.dealButton.hidden = state.phase === "player";
+  elements.dealButton.hidden = ["player", "dealing", "dealer"].includes(state.phase);
   elements.hitButton.disabled = !isPlaying;
   elements.standButton.disabled = !isPlaying;
   elements.doubleButton.disabled = !isPlaying || !state.canDouble || !hand || state.bankroll < hand.wager;
   elements.splitButton.disabled = !canSplit(hand);
-  elements.actionHint.textContent = isPlaying
+  elements.actionHint.textContent = state.phase === "dealing"
+    ? "Dealer is dealing the cards…"
+    : isPlaying
     ? `Hand ${state.activeHandIndex + 1} · wager $${hand.wager.toLocaleString("en-US")} · choose your move`
     : isBetting && !canBet
       ? "No chips left — reset your session to play again"
       : isBetting
         ? "Choose your wager, then deal"
         : "Place your next wager when you're ready";
-  renderPlayerHands(state.animateInitialDeal);
-  renderHand(elements.dealerHand, state.dealerHand, state.hideHoleCard ? 1 : -1, state.animateInitialDeal);
-  state.animateInitialDeal = false;
+  renderPlayerHands();
+  renderHand(elements.dealerHand, state.dealerHand, state.hideHoleCard ? 1 : -1);
   elements.dealerTotal.textContent = displayTotal(state.dealerHand, state.hideHoleCard);
+  animatePendingCard();
   elements.wins.textContent = state.stats.wins;
   elements.losses.textContent = state.stats.losses;
   elements.pushes.textContent = state.stats.pushes;
   updateChipSelection();
+}
+
+function animatePendingCard() {
+  const pendingDeal = state.pendingDeal;
+  state.pendingDeal = null;
+  if (!pendingDeal) return;
+  const card = document.querySelector(pendingDeal.selector);
+  if (!card) return;
+
+  const shoe = elements.cardShoe.getBoundingClientRect();
+  const destination = card.getBoundingClientRect();
+  card.style.setProperty("--deal-x", `${shoe.left + shoe.width / 2 - destination.left - destination.width / 2}px`);
+  card.style.setProperty("--deal-y", `${shoe.top + shoe.height / 2 - destination.top - destination.height / 2}px`);
+  card.classList.add("is-dealing");
+  state.cardAnimation = new Promise((resolve) => {
+    const timer = window.setTimeout(resolve, CARD_DEAL_DURATION + 100);
+    card.addEventListener("animationend", () => {
+      window.clearTimeout(timer);
+      resolve();
+    }, { once: true });
+  });
+}
+
+function pause(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function dealPlayerCard(handIndex) {
+  const hand = state.playerHands[handIndex];
+  const cardIndex = hand.cards.length;
+  hand.cards.push(drawCard());
+  state.pendingDeal = {
+    selector: `#player-hands [data-hand-index="${handIndex}"][data-card-index="${cardIndex}"]`,
+  };
+  render();
+  await state.cardAnimation;
+  await pause(CARD_DEAL_PAUSE);
+}
+
+async function dealDealerCard() {
+  const cardIndex = state.dealerHand.length;
+  state.dealerHand.push(drawCard());
+  state.pendingDeal = {
+    selector: `#dealer-hand [data-card-index="${cardIndex}"]`,
+  };
+  render();
+  await state.cardAnimation;
+  await pause(CARD_DEAL_PAUSE);
 }
 
 function updateChipSelection() {
@@ -217,7 +271,7 @@ function setWager(value) {
   render();
 }
 
-function startRound() {
+async function startRound() {
   if (state.phase !== "betting" || state.bankroll < MIN_BET) return;
   const amount = Math.min(Math.max(Math.round(Number(elements.betAmount.value) / BET_STEP) * BET_STEP, MIN_BET), MAX_BET);
   if (!Number.isFinite(amount) || amount > state.bankroll) {
@@ -228,17 +282,21 @@ function startRound() {
   state.wager = amount;
   state.bankroll -= amount;
   state.deck = state.deck.length < 20 ? createDeck() : state.deck;
-  state.playerHands = [{ cards: [drawCard()], wager: amount, splitAces: false, stood: false }];
-  state.dealerHand = [drawCard()];
-  state.playerHands[0].cards.push(drawCard());
-  state.dealerHand.push(drawCard());
-  state.phase = "player";
-  state.hideHoleCard = true;
+  state.playerHands = [{ cards: [], wager: amount, splitAces: false, stood: false }];
+  state.dealerHand = [];
+  state.phase = "dealing";
+  state.hideHoleCard = false;
   state.canDouble = true;
   state.activeHandIndex = 0;
   state.splitUsed = false;
-  state.animateInitialDeal = true;
+  render();
   saveSession();
+  await dealPlayerCard(0);
+  await dealDealerCard();
+  await dealPlayerCard(0);
+  await dealDealerCard();
+  state.phase = "player";
+  state.hideHoleCard = true;
   setMessage("Your move — hit, stand, or double");
   render();
 
@@ -252,11 +310,15 @@ function startRound() {
   }
 }
 
-function hit() {
+async function hit() {
   if (state.phase !== "player") return;
-  const hand = state.playerHands[state.activeHandIndex];
-  hand.cards.push(drawCard());
+  const handIndex = state.activeHandIndex;
   state.canDouble = false;
+  state.phase = "dealing";
+  render();
+  await dealPlayerCard(handIndex);
+  state.phase = "player";
+  const hand = state.playerHands[handIndex];
   const total = handValue(hand.cards);
   if (total > 21) finishActiveHand();
   else if (total === 21) finishActiveHand();
@@ -284,11 +346,12 @@ function finishActiveHand() {
   playDealerHand();
 }
 
-function playDealerHand() {
+async function playDealerHand() {
   state.phase = "dealer";
   state.hideHoleCard = false;
+  render();
   const hasLiveHand = state.playerHands.some((hand) => handValue(hand.cards) <= 21);
-  while (hasLiveHand && handValue(state.dealerHand) < 17) state.dealerHand.push(drawCard());
+  while (hasLiveHand && handValue(state.dealerHand) < 17) await dealDealerCard();
   settleRound();
 }
 
@@ -297,36 +360,44 @@ function stand() {
   finishActiveHand();
 }
 
-function doubleDown() {
+async function doubleDown() {
   const hand = state.playerHands[state.activeHandIndex];
   if (state.phase !== "player" || !state.canDouble || !hand || state.bankroll < hand.wager) return;
   state.bankroll -= hand.wager;
   hand.wager *= 2;
   state.canDouble = false;
-  hand.cards.push(drawCard());
+  state.phase = "dealing";
+  render();
+  await dealPlayerCard(state.activeHandIndex);
+  state.phase = "player";
   finishActiveHand();
 }
 
-function splitHand() {
+async function splitHand() {
   if (!canSplit()) return;
   const hand = state.playerHands[state.activeHandIndex];
   const splitAces = hand.cards[0].rank === "A";
   state.bankroll -= hand.wager;
   state.playerHands = [
-    { cards: [hand.cards[0], drawCard()], wager: hand.wager, splitAces, stood: splitAces },
-    { cards: [hand.cards[1], drawCard()], wager: hand.wager, splitAces, stood: splitAces },
+    { cards: [hand.cards[0]], wager: hand.wager, splitAces, stood: false },
+    { cards: [hand.cards[1]], wager: hand.wager, splitAces, stood: false },
   ];
+  state.phase = "dealing";
+  render();
+  await dealPlayerCard(0);
+  await dealPlayerCard(1);
   state.playerHands.forEach((splitHand) => {
+    if (splitAces) splitHand.stood = true;
     if (handValue(splitHand.cards) === 21) splitHand.stood = true;
   });
   state.splitUsed = true;
+  state.phase = "player";
   state.activeHandIndex = state.playerHands.findIndex((splitHand) => !splitHand.stood);
   state.canDouble = state.activeHandIndex !== -1 &&
     !state.playerHands[state.activeHandIndex].splitAces;
-  state.animateInitialDeal = true;
   if (state.activeHandIndex === -1) {
     setMessage(splitAces ? "Split aces receive one card each" : "Both hands have 21");
-    playDealerHand();
+    await playDealerHand();
     return;
   }
   setMessage(`Hand ${state.activeHandIndex + 1} — your move`);
@@ -376,7 +447,7 @@ function settleRound(forcedResult = null) {
 }
 
 function resetSession() {
-  if (state.phase === "player" || state.phase === "dealer") return;
+  if (["player", "dealing", "dealer"].includes(state.phase)) return;
   state.bankroll = 1000;
   state.wager = 100;
   state.stats = { wins: 0, losses: 0, pushes: 0 };

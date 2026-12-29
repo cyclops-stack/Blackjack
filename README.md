@@ -2,6 +2,10 @@
 
 A responsive, browser-based blackjack game built with vanilla HTML, CSS, and JavaScript. Play with virtual chips; no account, dependencies, or real money required.
 
+## Play online
+
+[Play The Green Room Blackjack](https://cyclops-stack.github.io/Blackjack/)
+
 ## Play
 
 Open `index.html` in a modern browser, or serve this folder locally:
