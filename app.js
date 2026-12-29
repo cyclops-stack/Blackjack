@@ -19,6 +19,7 @@ const elements = {
   betCard: document.querySelector("#bet-card"),
   betDown: document.querySelector("#bet-down"),
   betUp: document.querySelector("#bet-up"),
+  table: document.querySelector("#blackjack-table"),
   dealerHand: document.querySelector("#dealer-hand"),
   dealerTotal: document.querySelector("#dealer-total"),
   cardShoe: document.querySelector("#card-shoe"),
@@ -52,7 +53,6 @@ const state = {
   canDouble: false,
   activeHandIndex: 0,
   splitUsed: false,
-  animateInitialDeal: false,
   pendingDeal: null,
   cardAnimation: Promise.resolve(),
   stats: { wins: 0, losses: 0, pushes: 0 },
@@ -99,6 +99,7 @@ function createDeck() {
 }
 
 function drawCard() {
+  if (state.deck.length === 0) state.deck = createDeck();
   return state.deck.pop();
 }
 
@@ -215,13 +216,14 @@ function animatePendingCard() {
   card.style.setProperty("--deal-x", `${shoe.left + shoe.width / 2 - destination.left - destination.width / 2}px`);
   card.style.setProperty("--deal-y", `${shoe.top + shoe.height / 2 - destination.top - destination.height / 2}px`);
   card.classList.add("is-dealing");
+  elements.table.classList.add("dealer-dealing");
   state.cardAnimation = new Promise((resolve) => {
     const timer = window.setTimeout(resolve, CARD_DEAL_DURATION + 100);
     card.addEventListener("animationend", () => {
       window.clearTimeout(timer);
       resolve();
     }, { once: true });
-  });
+  }).finally(() => elements.table.classList.remove("dealer-dealing"));
 }
 
 function pause(ms) {
@@ -262,6 +264,7 @@ function updateChipSelection() {
 function setMessage(message, result = "") {
   elements.messageText.textContent = message;
   elements.message.dataset.result = result;
+  elements.table.dataset.result = result;
 }
 
 function setWager(value) {
@@ -281,7 +284,7 @@ async function startRound() {
   }
   state.wager = amount;
   state.bankroll -= amount;
-  state.deck = state.deck.length < 20 ? createDeck() : state.deck;
+  if (state.deck.length === 0) state.deck = createDeck();
   state.playerHands = [{ cards: [], wager: amount, splitAces: false, stood: false }];
   state.dealerHand = [];
   state.phase = "dealing";
@@ -294,9 +297,9 @@ async function startRound() {
   await dealPlayerCard(0);
   await dealDealerCard();
   await dealPlayerCard(0);
+  state.hideHoleCard = true;
   await dealDealerCard();
   state.phase = "player";
-  state.hideHoleCard = true;
   setMessage("Your move — hit, stand, or double");
   render();
 
@@ -501,6 +504,15 @@ elements.rulesButton.addEventListener("click", () => elements.rulesDialog.showMo
 elements.closeRules.addEventListener("click", () => elements.rulesDialog.close());
 elements.rulesDialog.addEventListener("click", (event) => {
   if (event.target === elements.rulesDialog) elements.rulesDialog.close();
+});
+elements.table.addEventListener("pointermove", (event) => {
+  const bounds = elements.table.getBoundingClientRect();
+  elements.table.style.setProperty("--table-pointer-x", `${event.clientX - bounds.left}px`);
+  elements.table.style.setProperty("--table-pointer-y", `${event.clientY - bounds.top}px`);
+});
+elements.table.addEventListener("pointerleave", () => {
+  elements.table.style.removeProperty("--table-pointer-x");
+  elements.table.style.removeProperty("--table-pointer-y");
 });
 document.addEventListener("keydown", (event) => {
   if (elements.rulesDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
