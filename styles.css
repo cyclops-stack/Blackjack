@@ -244,10 +244,6 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   .scene-hand-readout span { font-size: 6px; }
   .scene-hand-readout strong { font-size: 9px; }
   .table-stage .round-message { bottom: 14px; left: 12px; max-width: 48%; padding: 7px 10px; font-size: 8px; }
-  .scene-camera-controls { right: 10px; bottom: 43px; gap: 3px; padding: 3px; }
-  .camera-zoom { width: 25px; height: 25px; }
-  #camera-view { height: 25px; padding: 0 4px; font-size: 8px; }
-  .scene-hint { right: 11px; bottom: 15px; max-width: 35%; font-size: 6px; letter-spacing: .5px; text-align: right; }
   .table { min-height: 375px; border-radius: 130px 130px 17px 17px / 74px 74px 17px 17px; }
   .table-content { min-height: 361px; padding: 25px 7% 18px; }
   .seat-label { top: 34px; left: 6%; gap: 6px; }
@@ -323,9 +319,6 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   .brand-name { font-size:11px }
   .table-stage { height:clamp(340px,52svh,490px); min-height:340px }
   .scene-hint,.button-shortcut { display:none }
-  .scene-camera-controls { bottom:55px; right:7px }
-  .camera-zoom,#camera-view { height:36px; font-size:12px }
-  .camera-zoom { width:38px }
   .table-stage .round-message { max-width:calc(100% - 24px); font-size:11px; bottom:9px }
   .game-controls { grid-template-columns:minmax(0,2fr) minmax(0,3fr) }
   .game-controls > * { min-width:0 }
@@ -349,5 +342,24 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   .stage-topline { display:none }
   .mini-cards { gap:2px; margin:1px 0 }
   .mini-cards b { min-height:25px; min-width:22px; font-size:13px; padding:1px }
-  .scene-camera-controls { bottom:46px }
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .table-stage { height: auto; }
+  #table-canvas { height: clamp(340px, 52svh, 490px); }
+  .stage-light { bottom: 54px; }
+  .scene-hint { display: none; }
+  .table-stage .round-message { bottom: 63px; }
+  .scene-camera-controls {
+    position: static;
+    height: 54px;
+    justify-content: center;
+    gap: 8px;
+    border: 0;
+    border-top: 1px solid rgba(231, 211, 165, .2);
+    border-radius: 0;
+    background: #101b16;
+  }
+  .camera-zoom { width: 44px; height: 44px; font-size: 20px; }
+  #camera-view { height: 44px; padding: 0 12px; font-size: 13px; }
 }
