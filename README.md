@@ -1,6 +1,6 @@
 # The Green Room — Blackjack
 
-A responsive, browser-based blackjack game built with vanilla HTML, CSS, and JavaScript. Play with virtual chips; no account, dependencies, or real money required.
+A responsive, browser-based blackjack game built with HTML, CSS, JavaScript, and a Three.js 3D table. Play with virtual chips; no account or real money required.
 
 ## Play online
 
@@ -8,7 +8,7 @@ A responsive, browser-based blackjack game built with vanilla HTML, CSS, and Jav
 
 ## Play
 
-Open `index.html` in a modern browser, or serve this folder locally:
+Three.js 0.188.0 is included under `vendor/three/` with its MIT license; the game makes no external runtime requests. Serve this folder locally:
 
 ```sh
 python3 -m http.server 8000
