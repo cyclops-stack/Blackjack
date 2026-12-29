@@ -307,3 +307,31 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   .playing-card.is-dealing { animation-duration: 180ms; }
   .dealer-figure { animation: none; }
 }
+
+#sound { margin-left:auto; margin-right:18px; min-height:40px }
+.spark { position:absolute; left:50%; top:48%; color:#ffda83; text-shadow:0 0 9px #ffa228; pointer-events:none; font:18px Georgia }
+.table-stage[data-result="blackjack"] { border-color:#ffdb80; box-shadow:0 0 36px #e5ad463b }
+[data-result="blackjack"] .round-message, [data-result="win"] .round-message {
+  color:#ffe8aa; border-color:#dfbb6d; animation:payout .65s ease-out;
+}
+@keyframes payout { 50% { transform:translateY(-6px); box-shadow:0 0 22px #f0bd5266 } }
+@media(max-width:560px) {
+  .intro { display:none }
+  .topbar { height:58px }
+  #sound { margin-right:9px }
+  .topbar .rules-link { font-size:10px; padding:4px }
+  .brand-name { font-size:11px }
+  .table-stage { height:clamp(340px,52svh,490px); min-height:340px }
+  .scene-hint,.button-shortcut { display:none }
+  .scene-camera-controls { bottom:55px; right:7px }
+  .camera-zoom,#camera-view { height:36px; font-size:12px }
+  .camera-zoom { width:38px }
+  .table-stage .round-message { max-width:calc(100% - 24px); font-size:11px; bottom:9px }
+  .game-controls { grid-template-columns:minmax(0,2fr) minmax(0,3fr) }
+  .game-controls > * { min-width:0 }
+  .chip-row { justify-content:space-between; gap:2px }
+  .action-button,.action-button.primary { height:46px; font-size:12px }
+  .bet-card,.bankroll-card { padding:10px 7px }
+  .scene-hand-readout strong { font-size:11px }
+}
+@media(prefers-reduced-motion:reduce) { .table-stage .round-message { animation:none } }

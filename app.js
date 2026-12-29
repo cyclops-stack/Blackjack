@@ -63,6 +63,78 @@ const state = {
   stats: { wins: 0, losses: 0, pushes: 0 },
 };
 let tableScene = null;
+const soundButton = document.querySelector("#sound");
+let audio;
+let enabled = true;
+function unlockAudio() {
+  if (!enabled || !window.AudioContext) return;
+  audio ??= new AudioContext();
+  if (audio.state === "suspended") audio.resume();
+}
+document.addEventListener("pointerdown", unlockAudio);
+document.addEventListener("keydown", unlockAudio);
+soundButton.onclick = () => {
+  enabled = !enabled;
+  soundButton.textContent = enabled ? "Sound on" : "Sound off";
+  soundButton.setAttribute("aria-pressed", String(enabled));
+  unlockAudio();
+  effect("chip");
+};
+
+function effect(kind) {
+  if (!enabled || !audio) return;
+  const shuffle = kind === "shuffle";
+  const paper = shuffle || kind === "deal";
+  const count = shuffle ? 12 : kind === "blackjack" ? 9 : kind === "win" ? 5 : paper ? 1 : 2;
+  for (let i=0; i<count; i++) {
+    const start = audio.currentTime + i*(shuffle ? .021 : .045);
+    const duration = kind === "loss" ? .33 : paper ? .14 : .09;
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(shuffle ? .055 : .095,start);
+    gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
+    gain.connect(audio.destination);
+    let source;
+    if (paper) {
+      const noise = audio.createBuffer(1,Math.ceil(audio.sampleRate*duration),audio.sampleRate);
+      const samples = noise.getChannelData(0);
+      for(let k=0;k<samples.length;k++) samples[k]=Math.random()*2-1;
+      source = audio.createBufferSource();
+      source.buffer = noise;
+      const filter = audio.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(4900,start);
+      filter.frequency.exponentialRampToValueAtTime(750,start+duration);
+      source.connect(filter).connect(gain);
+    } else {
+      source = audio.createOscillator();
+      const low = kind === "loss";
+      const hz = low ? 210 : 1700+Math.random()*1600;
+      source.frequency.setValueAtTime(hz,start);
+      source.frequency.exponentialRampToValueAtTime(low ? 65 : hz*.65,start+duration);
+      source.connect(gain);
+    }
+    source.start(start);
+    source.stop(start+duration);
+  }
+}
+
+function celebrate(outcome) {
+  if (outcome !== "win" && outcome !== "blackjack") return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const natural = outcome === "blackjack";
+  for (let i=0;i<(natural ? 54 : 20);i++) {
+    const spark = document.createElement("i");
+    spark.className = "spark";
+    spark.setAttribute("aria-hidden","true");
+    spark.textContent = natural ? "✦" : "♦";
+    elements.table.append(spark);
+    const angle = Math.random()*Math.PI*2;
+    const radius = 65+Math.random()*175;
+    spark.animate([{opacity:0},{opacity:1,offset:.18},
+      {transform:"translate("+Math.cos(angle)*radius+"px,"+Math.sin(angle)*radius+"px) rotate(220deg)",opacity:0}],
+      {duration:natural ? 1550 : 1050,delay:Math.random()*180,fill:"both"}).onfinish=()=>spark.remove();
+  }
+}
 
 function readSavedSession() {
   try {
@@ -219,7 +291,8 @@ function render() {
       activeHandIndex: state.activeHandIndex,
       hideHoleCard: state.hideHoleCard,
       phase: state.phase,
-      wager: hand?.wager ?? state.wager,
+      wager: state.playerHands.length ? state.playerHands.reduce((total,h)=>total+h.wager,0) : state.wager,
+      outcome: state.phase === "settled" ? state.outcome : "",
       result: elements.message.dataset.result || "",
     });
   }
@@ -232,6 +305,7 @@ function render() {
 async function dealPlayerCard(handIndex) {
   const hand = state.playerHands[handIndex];
   hand.cards.push(drawCard());
+  effect("deal");
   render();
   await state.cardAnimation;
   await pause(CARD_DEAL_PAUSE);
@@ -239,6 +313,7 @@ async function dealPlayerCard(handIndex) {
 
 async function dealDealerCard() {
   state.dealerHand.push(drawCard());
+  effect("deal");
   render();
   await state.cardAnimation;
   await pause(CARD_DEAL_PAUSE);
@@ -264,6 +339,7 @@ function pause(ms) {
 
 function setWager(value) {
   if (state.bankroll < MIN_BET) return;
+  effect("chip");
   const rounded = Math.round(Number(value) / BET_STEP) * BET_STEP;
   state.wager = Math.min(Math.max(rounded, MIN_BET), Math.min(MAX_BET, Math.max(MIN_BET, state.bankroll)));
   render();
@@ -277,6 +353,7 @@ async function startRound() {
     elements.betAmount.focus();
     return;
   }
+  effect("shuffle");
   state.wager = amount;
   state.bankroll -= amount;
   state.wager = Math.min(state.wager, Math.min(MAX_BET, Math.max(MIN_BET, state.bankroll)));
@@ -441,7 +518,12 @@ function settleRound(forcedResult = null) {
   saveSession();
   const allSame = outcomes.every((result) => result === outcomes[0]);
   const message = messages.join(" · ");
-  setMessage(message, allSame ? outcomes[0] : "");
+  const net = outcomes.reduce((sum,r,i)=>sum+state.playerHands[i].wager*
+    (r==="loss" ? -1 : r==="push" ? 0 : r==="blackjack" ? 1.5 : 1),0);
+  state.outcome = allSame ? outcomes[0] : net>0 ? "win" : net<0 ? "loss" : "push";
+  setMessage(message,state.outcome);
+  effect(state.outcome === "push" ? "chip" : state.outcome);
+  celebrate(state.outcome);
   render();
 }
 
