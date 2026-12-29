@@ -50,8 +50,11 @@ h1 span { color: var(--gold); font-size: .75em; font-weight: 400; font-style: it
   overflow: hidden;
   border: 7px solid #4d3924;
   border-radius: 240px 240px 24px 24px / 145px 145px 24px 24px;
-  background: linear-gradient(135deg, #287457, var(--felt) 45%, #0e4a39 100%);
+  background:
+    radial-gradient(circle at var(--table-pointer-x, 50%) var(--table-pointer-y, 50%), rgba(196, 224, 161, .17), transparent 35%),
+    linear-gradient(135deg, #287457, var(--felt) 45%, #0e4a39 100%);
   box-shadow: inset 0 0 0 2px #927344, inset 0 0 0 5px #34281d, 0 16px 32px rgba(0,0,0,.3), 0 4px 0 #21190f;
+  transition: box-shadow .3s ease, background-position .2s ease;
 }
 .table-grain { position: absolute; inset: 0; opacity: .14; background-image: repeating-linear-gradient(3deg, transparent 0, transparent 2px, rgba(219, 255, 227, .13) 3px, transparent 4px); pointer-events: none; }
 .table-rim { position: absolute; inset: 9px; border: 1px solid rgba(228, 205, 154, .34); border-radius: inherit; pointer-events: none; }
@@ -74,6 +77,8 @@ h1 span { color: var(--gold); font-size: .75em; font-weight: 400; font-style: it
 .player-hand-slot .playing-card { width: 54px; height: 75px; flex-basis: 54px; }
 .playing-card { position: relative; width: 60px; height: 83px; flex: 0 0 60px; margin-left: -13px; padding: 6px; border: 1px solid #dfded8; border-radius: 5px; background: linear-gradient(145deg, #fffefa, #f1eee6); color: #25231e; box-shadow: 0 5px 10px rgba(0,0,0,.27); animation: card-in .25s ease-out both; }
 .playing-card:first-child { margin-left: 0; }
+.playing-card:not(.is-dealing) { transition: transform .2s ease, box-shadow .2s ease; }
+.playing-card:not(.is-dealing):hover { z-index: 6; transform: translateY(-7px) rotate(-2deg); box-shadow: 0 11px 17px rgba(0,0,0,.35); }
 .card-red { color: #ba4237; }
 .card-corner { display: flex; flex-direction: column; align-items: center; width: 12px; font-family: Georgia, serif; font-size: 13px; font-weight: 700; line-height: 12px; }
 .card-corner span:last-child { font-size: 11px; }
@@ -85,13 +90,20 @@ h1 span { color: var(--gold); font-size: .75em; font-weight: 400; font-style: it
 .table-center { display: flex; align-items: center; justify-content: center; gap: 10px; height: 38px; margin: 0 0 1px; color: rgba(237, 229, 198, .59); font-size: 8px; font-weight: 600; letter-spacing: 1.35px; }
 .center-suit { color: rgba(237, 213, 160, .64); font-size: 15px; }
 .center-divider { width: 1px; height: 11px; background: rgba(237, 229, 198, .33); }
-.card-shoe { position: absolute; top: 50%; right: 9%; width: 58px; height: 76px; transform: translateY(-50%); z-index: 2; }
+.card-shoe { position: absolute; top: 50%; right: 11%; width: 58px; height: 76px; transform: translateY(-50%); z-index: 2; }
 .shoe-card { position: absolute; inset: 0; border: 1px solid rgba(241, 220, 171, .78); border-radius: 5px; background: repeating-linear-gradient(45deg, #1a5143, #1a5143 4px, #d6b978 4px, #d6b978 5px); box-shadow: 0 3px 6px rgba(0,0,0,.24); }
 .shoe-card::after { position: absolute; inset: 5px; border: 1px solid rgba(255,255,255,.7); border-radius: 2px; content: ""; }
 .shoe-card-back { transform: translate(-4px, 4px) rotate(-8deg); opacity: .7; }
 .shoe-card-middle { transform: translate(-2px, 2px) rotate(-4deg); opacity: .85; }
 .shoe-label { position: absolute; top: calc(100% + 6px); width: 100%; color: rgba(237, 229, 198, .64); font-size: 7px; font-weight: 700; letter-spacing: 1.4px; text-align: center; }
 .playing-card.is-dealing { z-index: 5; animation: card-deal 520ms cubic-bezier(.22,.72,.28,1) both; }
+.dealer-figure { position: absolute; top: 16px; right: 2%; width: 87px; height: 122px; z-index: 2; filter: drop-shadow(0 6px 5px rgba(0,0,0,.22)); animation: dealer-breathe 3s ease-in-out infinite; }
+.dealer-figure svg { width: 100%; height: 100%; overflow: visible; }
+.dealer-arm { transform-box: view-box; transform-origin: 34px 88px; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.table.dealer-dealing .dealer-arm { transform: rotate(-34deg); }
+.table[data-result="win"] { box-shadow: inset 0 0 0 2px #927344, inset 0 0 0 5px #34281d, 0 0 24px rgba(142, 223, 150, .19), 0 16px 32px rgba(0,0,0,.3), 0 4px 0 #21190f; }
+.table[data-result="loss"] { box-shadow: inset 0 0 0 2px #927344, inset 0 0 0 5px #34281d, 0 0 24px rgba(213, 106, 91, .14), 0 16px 32px rgba(0,0,0,.3), 0 4px 0 #21190f; }
+.table[data-result="push"] { box-shadow: inset 0 0 0 2px #927344, inset 0 0 0 5px #34281d, 0 0 24px rgba(214, 185, 120, .16), 0 16px 32px rgba(0,0,0,.3), 0 4px 0 #21190f; }
 .round-message { position: absolute; right: 9%; bottom: 35px; display: flex; align-items: center; gap: 8px; color: #d9e3ce; font-size: 11px; }
 .message-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold-bright); box-shadow: 0 0 9px rgba(240, 212, 143, .6); }
 .round-message[data-result="win"] .message-dot { background: #9de0a8; }
@@ -197,8 +209,9 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   .player-hand-slot .playing-card:first-child { margin-left: 0; }
   .hand-caption { font-size: 7px; letter-spacing: .3px; }
   .player-hand-slot .hand-total { font-size: 9px; }
-  .card-shoe { top: 49%; right: 7%; width: 43px; height: 60px; }
+  .card-shoe { top: 49%; right: 22%; width: 43px; height: 60px; }
   .shoe-label { font-size: 6px; }
+  .dealer-figure { top: 29px; right: 1%; width: 61px; height: 94px; }
   .playing-card { width: 49px; height: 70px; flex-basis: 49px; margin-left: -17px; }
   .card-center { font-size: 24px; }
   .card-face .card-center { font-size: 20px; }
@@ -230,7 +243,13 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   to { opacity: 1; transform: translate(0, 0) rotate(0) scale(1); }
 }
 
+@keyframes dealer-breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(2px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
   .playing-card.is-dealing { animation-duration: 180ms; }
+  .dealer-figure { animation: none; }
 }
