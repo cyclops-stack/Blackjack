@@ -45,7 +45,17 @@
             <span class="message-dot"></span>
             <span id="message-text">Place your bet to get started</span>
           </div>
-          <p class="scene-hint">DRAG TO LOOK AROUND <span>·</span> SCROLL TO ZOOM</p>
+          <div class="scene-camera-controls" aria-label="Camera controls">
+            <button class="camera-zoom" id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+            <button class="camera-zoom" id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+            <label class="sr-only" for="camera-view">Camera view</label>
+            <select id="camera-view" aria-label="Camera view">
+              <option value="overview">Table view</option>
+              <option value="dealer">Dealer view</option>
+              <option value="player">Cards view</option>
+            </select>
+          </div>
+          <p class="scene-hint">DRAG TO ROTATE <span>·</span> USE + / − TO ZOOM</p>
           <div class="scene-error" id="scene-error" role="alert" hidden>
             <strong>3D table unavailable</strong>
             <span>Check that WebGL is enabled in a current browser, then reload the page.</span>
@@ -66,7 +76,7 @@
 
           <div class="bet-card" id="bet-card">
             <div class="bet-heading">
-              <label class="control-label" for="bet-amount">YOUR BET</label>
+              <label class="control-label" id="bet-label" for="bet-amount">YOUR BET</label>
               <span class="bet-limits">MIN $25 <span>·</span> MAX $500</span>
             </div>
             <div class="bet-picker">
@@ -115,8 +125,8 @@
       <h2 id="rules-title">How to play</h2>
       <p>Get closer to 21 than the dealer without going over. Number cards count as shown, face cards count as 10, and aces count as 1 or 11.</p>
       <div class="rule-list">
-        <div><span class="rule-number">01</span><p><strong>Place a bet</strong><br>Choose a wager from $25 to $500.</p></div>
-        <div><span class="rule-number">02</span><p><strong>Make your move</strong><br>Hit for another card, stand to hold, double for one final card, or split a matching pair once into two hands with a second bet.</p></div>
+        <div><span class="rule-number">01</span><p><strong>Place a bet</strong><br>Choose a wager from $25 to $500. You can set your next hand's bet during play.</p></div>
+        <div><span class="rule-number">02</span><p><strong>Make your move</strong><br>Hit for another card, stand to hold, double for one final card, or split a matching pair once into two hands with a second bet. The active hand is highlighted.</p></div>
         <div><span class="rule-number">03</span><p><strong>Beat the dealer</strong><br>The dealer draws to 17. A natural blackjack pays 3:2; a tie returns your bet.</p></div>
       </div>
       <p class="dialog-note">This is a casual game using virtual chips only. No real money is involved.</p>
