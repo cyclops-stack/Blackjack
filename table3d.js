@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 const FELT_Y = 1.12;
-const CARD_Y = FELT_Y + 0.075;
+const CARD_Y = FELT_Y + 0.047;
 const CARD_DEAL_MS = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 180 : 760;
 const CARD_WIDTH = 0.82;
 const CARD_DEPTH = 1.16;
@@ -164,20 +164,60 @@ function createTable(scene) {
   scene.add(body);
 
   const rail = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.04, 12, 128), new THREE.MeshStandardMaterial({
-    map: surface(true), color: 0xa95827,
+    map: surface(true), color: 0x984720,
     roughness: 0.32,
     metalness: 0.14,
   }));
+  rail.material.map.repeat.set(12,1);
   rail.scale.set(6.02, 3.35, 1);
   rail.rotation.x = -Math.PI / 2;
   rail.position.y = FELT_Y;
   rail.castShadow = true;
   rail.receiveShadow = true;
   scene.add(rail);
+  // Sweep a consistent rail cross-section around the elliptical playing surface.
+  function band(rx,rz,height,radius,material) {
+    const path=new THREE.CatmullRomCurve3(Array.from({length:96},(_,i)=>{
+      const angle=i*Math.PI/48;
+      return new THREE.Vector3(rx*Math.cos(angle),height,rz*Math.sin(angle));
+    }),true);
+    const mesh=new THREE.Mesh(new THREE.TubeGeometry(path,192,radius,12,true),material);
+    mesh.castShadow=radius>.04;
+    mesh.receiveShadow=true;
+    scene.add(mesh);
+  }
+  const brass=new THREE.MeshStandardMaterial({color:0xd9a25a,metalness:.82,roughness:.26});
+  const leather=new THREE.MeshStandardMaterial({
+    color:0x291819,roughness:.43,bumpMap:surface(false),bumpScale:.012
+  });
+  leather.bumpMap.repeat.set(22,1);
+  band(6.13,3.46,1.105,.137,leather);
+  band(6.13,3.46,1.239,.006,new THREE.MeshStandardMaterial({color:0xae8159}));
+  band(5.79,3.14,1.16,.018,brass);
+  band(6.248,3.579,.84,.021,brass);
+  const ink=new THREE.MeshStandardMaterial({color:0xb69e63,roughness:1});
+  band(5.47,2.91,FELT_Y+.004,.008,ink);
+  band(5.42,2.86,FELT_Y+.004,.004,ink);
+  for(const side of [-1,1]){
+    for(const [x,z] of [[2.66,1.48],[4.22,.56]]){
+      const ring=new THREE.Mesh(new THREE.RingGeometry(.414,.43,64),ink);
+      ring.rotation.x=-Math.PI/2;
+      ring.position.set(side*x,FELT_Y+.006,z);
+      scene.add(ring);
+    }
+    const socket=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.028,48),leather);
+    socket.position.set(side*4.52,FELT_Y+.012,-.91);
+    scene.add(socket);
+    const lip=new THREE.Mesh(new THREE.TorusGeometry(.316,.027,10,48),brass);
+    lip.position.copy(socket.position);
+    lip.rotation.x=Math.PI/2;
+    scene.add(lip);
+  }
 
   const feltGeometry = new THREE.ShapeGeometry(ellipseShape(5.78, 3.12), 40);
   feltGeometry.rotateX(-Math.PI / 2);
   const weave=surface(false);
+  weave.repeat.set(.34,.34);
   const felt = new THREE.Mesh(feltGeometry, new THREE.MeshStandardMaterial({
     map: weave, bumpMap: weave, bumpScale: .009, color: COLORS.felt,
     roughness: 0.93,
@@ -215,7 +255,7 @@ function createTable(scene) {
   }
 
   const mark = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.9, 0.48),
+    new THREE.PlaneGeometry(3.1, 0.66),
     new THREE.MeshBasicMaterial({ map: makeTextTexture("BLACKJACK PAYS 3 TO 2"), transparent: true, depthWrite: false }),
   );
   mark.rotation.x = -Math.PI / 2;
@@ -223,7 +263,7 @@ function createTable(scene) {
   scene.add(mark);
 
   const insurance = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.2, 0.27),
+    new THREE.PlaneGeometry(2.12, 0.39),
     new THREE.MeshBasicMaterial({ map: makeTextTexture("INSURANCE 2 TO 1", "#b8c5a5"), transparent: true, depthWrite: false }),
   );
   insurance.rotation.x = -Math.PI / 2;
@@ -283,55 +323,95 @@ function createDealer(scene) {
     return mesh;
   };
 
-  sph(new THREE.CylinderGeometry(0.34, 0.58, 1.24, 24), jacket, [0, 1.04, 0]);
-  sph(new THREE.ConeGeometry(0.15, 0.34, 12), shirt, [0, 1.62, 0.315]);
-  sph(new THREE.OctahedronGeometry(0.13, 0), new THREE.MeshStandardMaterial({ color: 0x873f38, roughness: 0.46 }), [0, 1.46, 0.39]);
-  sph(new THREE.SphereGeometry(0.43, 28, 22), skin, [0, 2.0, 0.02]);
-  for (const side of [-1, 1]) {
-    const lapel = sph(new THREE.BoxGeometry(0.13, 0.72, 0.09), shirt, [side * 0.17, 1.16, 0.38]);
-    lapel.rotation.z = side * -0.17;
-    const eye = sph(new THREE.SphereGeometry(0.035, 12, 10), dark, [side * 0.15, 2.03, 0.42]);
-    eye.scale.set(1, 0.65, 0.4);
+  const sphere = new THREE.SphereGeometry(1,24,16);
+  function oval(parent, material, pos, scale, tilt=0) {
+    const part=sph(sphere,material,pos,parent);
+    part.scale.set(...scale);
+    part.rotation.z=tilt;
+    part.receiveShadow=true;
+    return part;
   }
-  const hairCap = new THREE.Mesh(
-    new THREE.SphereGeometry(0.445, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.47),
-    hair,
-  );
-  hairCap.position.set(0, 2.12, -0.005);
-  hairCap.castShadow = true;
-  dealer.add(hairCap);
-  const hairLine = sph(new THREE.SphereGeometry(0.13, 16, 12), hair, [-0.38, 2.03, 0.06]);
-  hairLine.scale.set(0.5, 0.9, 0.85);
+  // Horizontal sections define the jaw, temples and tailored silhouette.
+  function profile(parent,material,sections,depth) {
+    const geometry=new THREE.LatheGeometry(
+      sections.map(([r,y])=>new THREE.Vector2(r,y)),40);
+    const part=sph(geometry,material,[0,0,0],parent);
+    part.scale.z=depth;
+    part.receiveShadow=true;
+    return part;
+  }
+  profile(dealer,jacket,[[.4,-.72],[.44,.4],[.42,.86],[.5,1.39],
+    [.55,1.56],[.49,1.68],[.22,1.79],[0,1.79]],.61);
+  oval(dealer,skin,[0,1.83,0],[.158,.29,.16]);
+  oval(dealer,shirt,[0,1.67,.02],[.265,.15,.24]);
+  const bib=sph(new THREE.ConeGeometry(.22,.58,32),shirt,[0,1.42,.275]);
+  bib.rotation.z=Math.PI;
+  bib.scale.z=.32;
+  const satin=new THREE.MeshStandardMaterial({color:0x24262b,roughness:.36});
+  const silk=new THREE.MeshStandardMaterial({color:0x651627,roughness:.42});
+  for(const side of [-1,1]) {
+    oval(dealer,satin,[side*.2,1.4,.269],[.065,.348,.035],-side*.45);
+    oval(dealer,silk,[side*.084,1.65,.359],[.082,.058,.035],side*.18);
+  }
+  oval(dealer,silk,[0,1.65,.378],[.041,.045,.032]);
+  for(const y of [.82,.99,1.15]) oval(dealer,gold,[0,y,.285],[.022,.022,.012]);
+  sph(new THREE.BoxGeometry(.16,.052,.017),gold,[.32,1.48,.253]).rotation.y=.44;
 
-  const nose = sph(new THREE.ConeGeometry(0.055, 0.15, 8), skin, [0, 1.96, 0.47]);
-  nose.rotation.x = Math.PI / 2;
-  const smile = new THREE.Mesh(
-    new THREE.TorusGeometry(0.09, 0.012, 6, 18, Math.PI),
-    new THREE.MeshStandardMaterial({ color: 0x75463b, roughness: 0.6 }),
-  );
-  smile.position.set(0, 1.83, 0.435);
-  smile.rotation.z = Math.PI;
-  dealer.add(smile);
+  const head=new THREE.Group();
+  dealer.add(head);
+  head.position.set(0,2.14,.035);
+  dealer.userData.head=head;
+  profile(head,skin,[[0,-.338],[.092,-.328],[.171,-.268],[.218,-.17],
+    [.249,-.055],[.25,.117],[.222,.214],[.16,.283],[0,.324]],1.07);
+  oval(head,hair,[0,.117,-.088],[.267,.26,.242]);
+  oval(head,hair,[-.034,.25,.072],[.245,.118,.19],.2);
+  oval(head,hair,[.148,.221,.074],[.121,.108,.17],-.48);
+  const lips=new THREE.MeshStandardMaterial({color:0x803e36});
+  const eyes=[];
+  dealer.userData.eyes=eyes;
+  for(const side of [-1,1]){
+    oval(head,skin,[side*.242,-.042,-.003],[.048,.083,.043]);
+    oval(head,hair,[side*.231,.092,.012],[.035,.116,.115]);
+    const eye=new THREE.Group();
+    head.add(eye);
+    eye.position.set(side*.095,-.026,.244);
+    eye.rotation.y=side*.39;
+    eyes.push(eye);
+    oval(eye,shirt,[0,0,0],[.051,.019,.012]);
+    oval(eye,dark,[0,-.003,.011],[.019,.017,.007]);
+    oval(eye,shirt,[-.006,.004,.018],[.004,.004,.002]);
+    oval(eye,hair,[0,.047,0],[.063,.011,.012],-side*.1);
+    oval(head,skin,[side*.024,-.119,.25],[.024,.017,.025]);
+  }
+  oval(head,skin,[0,-.074,.263],[.032,.077,.038]);
+  oval(head,lips,[0,-.192,.226],[.072,.012,.012]);
+  oval(head,skin,[0,-.263,.147],[.108,.066,.068]);
 
-  for (const side of [-1, 1]) {
-    const arm = new THREE.Group();
-    arm.position.set(side * 0.47, 1.52, 0.02);
-    const elbow = new THREE.Vector3(side * 0.16, -0.4, 0.03);
-    const wrist = new THREE.Vector3(side * 0.22, -0.77, 0.08);
-    arm.add(cylinderBetween(new THREE.Vector3(0, 0, 0), elbow, 0.17, jacket));
-    arm.add(cylinderBetween(elbow, wrist, 0.13, side < 0 ? shirt : jacket));
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), skin);
-    hand.position.copy(wrist);
-    hand.castShadow = true;
-    arm.add(hand);
+  for(const side of [-1,1]){
+    const arm=new THREE.Group();
     dealer.add(arm);
-    if (side < 0) dealer.userData.dealingArm = arm;
+    arm.position.set(side*.46,1.53,0);
+    const elbow=new THREE.Vector3(side*.24,-.55,.32);
+    const wrist=new THREE.Vector3(side*.34,-.69,1.11);
+    oval(arm,jacket,[0,0,0],[.166,.164,.169]);
+    arm.add(cylinderBetween(new THREE.Vector3(),elbow,.166,jacket));
+    oval(arm,jacket,elbow.toArray(),[.137,.137,.137]);
+    arm.add(cylinderBetween(elbow,wrist,.129,jacket));
+    arm.add(cylinderBetween(elbow.clone().lerp(wrist,.9),wrist,.108,shirt));
+    const palm=new THREE.Group();
+    arm.add(palm);
+    palm.position.copy(wrist);
+    palm.rotation.y=-side*.26;
+    oval(palm,skin,[0,0,.094],[.107,.06,.151]);
+    for(let i=0;i<4;i++){
+      const finger=oval(palm,skin,[(i-1.5)*.045,-.026,.233],
+        [.024,.026,[.093,.113,.108,.085][i]]);
+      finger.rotation.x=.22;
+    }
+    oval(palm,skin,[-side*.098,-.016,.124],[.037,.036,.094]).rotation.y=-side*.44;
+    if(side<0) dealer.userData.dealingArm=arm;
   }
-
-  for (const y of [0.98, 1.16, 1.34]) {
-    sph(new THREE.SphereGeometry(0.026, 8, 8), gold, [0, y, 0.58]);
-  }
-  dealer.position.set(0, 0.46, -4.1);
+  dealer.position.set(0,.46,-3.94);
   dealer.rotation.y = 0;
   scene.add(dealer);
   return dealer;
@@ -417,11 +497,22 @@ function lounge(scene) {
     new THREE.MeshBasicMaterial({map,side:THREE.BackSide,fog:false}));
   walls.position.y=5.6;
   scene.add(walls);
-  const reflection = new THREE.Mesh(new THREE.CircleGeometry(10,64),
-    new THREE.MeshBasicMaterial({map,transparent:true,opacity:.18,depthWrite:false}));
-  reflection.rotation.x=-Math.PI/2;
-  reflection.position.y=-.31;
-  scene.add(reflection);
+  // Large overhead softboxes and amber sconces reflected by polished surfaces.
+  const studio=paint(512,256,c=>{
+    c.fillStyle='#171317';
+    c.fillRect(0,0,512,256);
+    c.fillStyle='#fff3d7';
+    c.fillRect(42,38,151,32);
+    c.fillRect(298,52,94,22);
+    c.fillStyle='#ffae53';
+    for(let x=8;x<512;x+=32) c.fillRect(x,94,6,27);
+  });
+  studio.mapping=THREE.EquirectangularReflectionMapping;
+  scene.environment=studio;
+  scene.environmentIntensity=.72;
+  const rim=new THREE.PointLight(0xffb467,14,6);
+  rim.position.set(1.8,3.9,-5.4);
+  scene.add(rim);
   const lamp=new THREE.SpotLight(0xffd398,85,14,.81,.85);
   lamp.position.set(0,7,1);
   scene.add(lamp);
@@ -571,15 +662,18 @@ export function createBlackjackScene(canvas) {
   }
   placeCamera();
 
-  scene.add(new THREE.HemisphereLight(0xc9d7c8, 0x362b20, 2.0));
-  const keyLight = new THREE.DirectionalLight(0xffe6bd, 3.1);
+  scene.add(new THREE.HemisphereLight(0xc9d7c8, 0x362b20, 1.14));
+  const keyLight = new THREE.DirectionalLight(0xffe6bd, 2.36);
   keyLight.position.set(-5, 11, 6);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(1024, 1024);
-  keyLight.shadow.camera.left = -12;
-  keyLight.shadow.camera.right = 12;
-  keyLight.shadow.camera.top = 12;
-  keyLight.shadow.camera.bottom = -12;
+  const shadowSize=window.innerWidth<700 ? 1024 : 2048;
+  keyLight.shadow.mapSize.set(shadowSize,shadowSize);
+  keyLight.shadow.radius=2.5;
+  keyLight.shadow.normalBias=.006;
+  keyLight.shadow.camera.left = -7;
+  keyLight.shadow.camera.right = 7;
+  keyLight.shadow.camera.top = 7;
+  keyLight.shadow.camera.bottom = -7;
   keyLight.shadow.bias = -0.0005;
   scene.add(keyLight);
   const fillLight = new THREE.PointLight(0x98c5aa, 44, 18, 2);
@@ -730,7 +824,7 @@ export function createBlackjackScene(canvas) {
     const centerZ = seat === "dealer" ? -1.55 : 1.62;
     return new THREE.Vector3(
       centerX + (cardIndex - (cardCount - 1) / 2) * 0.43,
-      CARD_Y + cardIndex * 0.012,
+      CARD_Y + cardIndex * 0.019,
       centerZ + (seat === "dealer" ? 0 : 0),
     );
   }
@@ -809,9 +903,15 @@ export function createBlackjackScene(canvas) {
     const arm = dealer.userData.dealingArm;
     const activeDeal = now < dealingUntil;
     if (arm) {
-      arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x, activeDeal ? -0.78 : 0, 8, delta);
-      arm.rotation.z = THREE.MathUtils.damp(arm.rotation.z, activeDeal ? 0.16 : 0, 8, delta);
+      arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x, activeDeal ? -.16 : 0, 8, delta);
+      arm.rotation.z = THREE.MathUtils.damp(arm.rotation.z, activeDeal ? .04 : 0, 8, delta);
     }
+    arm.rotation.y = THREE.MathUtils.damp(arm.rotation.y,activeDeal ? -.56 : 0,6,delta);
+    const {head,eyes}=dealer.userData;
+    head.rotation.x=.16+.038*Math.sin(elapsed*1.4);
+    head.rotation.y=THREE.MathUtils.damp(head.rotation.y,activeDeal ? -.33 : .09*Math.sin(elapsed),5,delta);
+    const blink=Math.max(.06,Math.min(1,Math.abs((elapsed%4.3)-2.2)*12));
+    for(const eye of eyes) eye.scale.y=blink;
     dealer.position.y = 0.46 + Math.sin(elapsed * 1.2) * 0.018;
     activeHandGlow.material.opacity = 0.12 + Math.sin(elapsed * 2.8) * 0.035;
 
