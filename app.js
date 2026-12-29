@@ -59,7 +59,7 @@ const state = {
   activeHandIndex: 0,
   splitUsed: false,
   cardAnimation: Promise.resolve(),
-  sceneReady: false,
+  sceneReady: true,
   stats: { wins: 0, losses: 0, pushes: 0 },
 };
 let tableScene = null;
@@ -252,6 +252,28 @@ function visibleCards(cards,hideSecond=false) {
   }).join("")+'</div>';
 }
 
+const classic = document.querySelector("#classic");
+const immersive = document.querySelector("#immersive");
+const houseRow = document.querySelector("#house-row");
+const seatRow = document.querySelector("#seat-row");
+const seen = new WeakSet();
+
+function layoutHand(cards, label, active, hidden = false) {
+  const total = hidden ? handValue(cards.slice(0,1)) : handValue(cards);
+  const faces = cards.map((card, i) => {
+    const fresh = !seen.has(card);
+    seen.add(card);
+    const down = hidden && i === 1;
+    const content = down ? "" : `<span>${card.rank}<small>${card.suit}</small></span><i>${card.suit}</i>`;
+    return `<div class="face ${down ? "down" : card.color} ${fresh ? "fresh" : ""}" style="z-index:${i+1}">${content}</div>`;
+  }).join("");
+  const score = cards.length ? `<strong>${total}</strong>` : "";
+  return `<div class="seat ${active ? "turn" : ""}">
+    <div class="seat-label-flat">${label} ${score}</div>
+    <div class="spread" style="--steps:${Math.max(1,cards.length-1)}">${faces || '<div class="outline-card">♠</div>'}</div>
+  </div>`;
+}
+
 function render() {
   const isPlaying = state.phase === "player";
   const isBetting = state.phase === "betting";
@@ -292,7 +314,11 @@ function render() {
       const active = ["player", "dealing"].includes(state.phase) && index === state.activeHandIndex;
       return `<div class="${active ? "active-hand-readout" : ""}"><span>${active ? "YOUR TURN · " : ""}HAND ${index + 1} · $${hand.wager}</span><strong>${displayTotal(hand.cards)}</strong>${visibleCards(hand.cards)}</div>`;
     }).join("")}`;
-  if (tableScene) {
+  houseRow.innerHTML = layoutHand(state.dealerHand,"Dealer",false,state.hideHoleCard);
+  seatRow.innerHTML = state.playerHands.length ? state.playerHands.map((h,i)=>
+    layoutHand(h.cards,state.playerHands.length===1 ? "You" : "Hand "+(i+1),isPlaying && state.activeHandIndex===i)
+  ).join("") : layoutHand([],"You",false);
+  if (tableScene && !elements.table.classList.contains("classic")) {
     state.cardAnimation = tableScene.update({
       dealerHand: state.dealerHand,
       playerHands: state.playerHands,
@@ -304,6 +330,7 @@ function render() {
       result: elements.message.dataset.result || "",
     });
   }
+  else state.cardAnimation = pause(170);
   elements.wins.textContent = state.stats.wins;
   elements.losses.textContent = state.stats.losses;
   elements.pushes.textContent = state.stats.pushes;
@@ -363,7 +390,7 @@ async function startRound() {
   }
   effect("shuffle");
   elements.cameraView.value="player";
-  tableScene.setView("player");
+  tableScene?.setView("player");
   state.wager = amount;
   state.bankroll -= amount;
   state.wager = Math.min(state.wager, Math.min(MAX_BET, Math.max(MIN_BET, state.bankroll)));
@@ -604,17 +631,30 @@ document.addEventListener("keydown", (event) => {
 
 readSavedSession();
 render();
-import("./table3d.js")
-  .then(({ createBlackjackScene }) => {
-    tableScene = createBlackjackScene(elements.tableCanvas);
-    elements.zoomIn.addEventListener("click", () => tableScene.zoom(-1));
-    elements.zoomOut.addEventListener("click", () => tableScene.zoom(1));
-    elements.cameraView.addEventListener("change", () => tableScene.setView(elements.cameraView.value));
-    state.sceneReady = true;
-    render();
-  })
-  .catch((error) => {
-    console.error("Could not load the 3D blackjack table.", error);
-    elements.sceneError.hidden = false;
-    elements.dealButtonText.textContent = "3D table unavailable";
-  });
+
+function selectTable(flat) {
+  elements.table.classList.toggle("classic",flat);
+  classic.setAttribute("aria-pressed",String(flat));
+  immersive.setAttribute("aria-pressed",String(!flat));
+  render();
+}
+classic.onclick = () => selectTable(true);
+immersive.onclick = async () => {
+  if (!tableScene) {
+    immersive.disabled = true;
+    try {
+      const {createBlackjackScene} = await import("./table3d.js");
+      tableScene = createBlackjackScene(elements.tableCanvas);
+      elements.zoomIn.onclick = () => tableScene.zoom(-1);
+      elements.zoomOut.onclick = () => tableScene.zoom(1);
+      elements.cameraView.onchange = () => tableScene.setView(elements.cameraView.value);
+    } catch (error) {
+      console.error(error);
+      immersive.textContent = "3D unavailable";
+      return;
+    }
+    immersive.disabled = false;
+  }
+  tableScene.setView(elements.cameraView.value);
+  selectTable(false);
+};

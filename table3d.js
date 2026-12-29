@@ -897,7 +897,7 @@ export function createBlackjackScene(canvas) {
     dealer.rotation.y = Math.sin(elapsed*.8)*.035 + arm.rotation.z*.45;
     dealer.rotation.x = .016*Math.sin(elapsed*1.3) - arm.rotation.x*.08;
     chips.tick(now);
-    renderer.render(scene, camera);
+    if (canvas.clientWidth) renderer.render(scene, camera);
   }
   animate();
 

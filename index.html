@@ -8,6 +8,7 @@
     <title>Blackjack — The Green Room</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="club.css">
     <script type="importmap">
       {
         "imports": {
@@ -31,13 +32,21 @@
       </header>
 
       <main>
-        <section class="intro" aria-labelledby="page-title">
-          <p class="eyebrow"><span class="eyebrow-line"></span> YOUR SEAT IS READY <span class="eyebrow-line"></span></p>
-          <h1 id="page-title">Blackjack <span>at the</span> Green Room</h1>
-          <p class="intro-copy">A good hand is all about knowing when to hold.</p>
-        </section>
+        <div class="game-heading">
+          <h1>Blackjack</h1>
+          <div class="views" aria-label="Table style">
+            <button id="classic" aria-pressed="true">Classic</button>
+            <button id="immersive" aria-pressed="false">3D table</button>
+          </div>
+        </div>
 
-        <section class="table-stage" id="blackjack-table" aria-label="Three-dimensional blackjack table">
+        <section class="table-stage classic" id="blackjack-table" aria-label="Blackjack table">
+          <div class="felt-board">
+            <div class="shoe-art" aria-hidden="true"></div>
+            <div id="house-row"></div>
+            <div class="felt-logo"><span>♠</span>BLACKJACK PAYS 3 TO 2<small>Dealer stands on all 17s</small></div>
+            <div id="seat-row"></div>
+          </div>
           <canvas id="table-canvas" aria-label="Three-dimensional blackjack table with a dealer, card shoe, and dealt cards"></canvas>
           <div class="stage-light" aria-hidden="true"></div>
           <div class="stage-topline"><span>THE GREEN ROOM</span><span>BLACKJACK PAYS 3 TO 2</span></div>
@@ -71,7 +80,7 @@
         <section class="game-controls" aria-label="Game controls">
           <div class="bankroll-card">
             <span class="control-label">YOUR BALANCE</span>
-            <div class="balance-line"><span class="currency">$</span><span id="balance">1,000</span><span class="balance-currency">USD</span></div>
+            <div class="balance-line"><span class="currency">$</span><span id="balance">1,000</span><span class="balance-currency">CHIPS</span></div>
             <span class="control-footnote">Play chips · no real money</span>
           </div>
 
