@@ -244,6 +244,14 @@ function renderPlayerHands() {
   }).join("");
 }
 
+function visibleCards(cards,hideSecond=false) {
+  if (!cards.length) return "";
+  return '<div class="mini-cards">'+cards.map((card,i)=>{
+    if(hideSecond && i===1) return '<b class="concealed" aria-label="Face down">?</b>';
+    return '<b class="'+card.color+'">'+card.rank+card.suit+'</b>';
+  }).join("")+'</div>';
+}
+
 function render() {
   const isPlaying = state.phase === "player";
   const isBetting = state.phase === "betting";
@@ -279,10 +287,10 @@ function render() {
   renderHand(elements.dealerHand, state.dealerHand, state.hideHoleCard ? 1 : -1);
   elements.dealerTotal.textContent = displayTotal(state.dealerHand, state.hideHoleCard);
   elements.sceneHandReadout.innerHTML = `
-    <div><span>DEALER</span><strong>${displayTotal(state.dealerHand, state.hideHoleCard) || "Waiting for deal"}</strong></div>
+    <div><span>DEALER</span><strong>${displayTotal(state.dealerHand, state.hideHoleCard) || "Waiting for deal"}</strong>${visibleCards(state.dealerHand,state.hideHoleCard)}</div>
     ${state.playerHands.map((hand, index) => {
       const active = ["player", "dealing"].includes(state.phase) && index === state.activeHandIndex;
-      return `<div class="${active ? "active-hand-readout" : ""}"><span>${active ? "YOUR TURN · " : ""}HAND ${index + 1} · $${hand.wager}</span><strong>${displayTotal(hand.cards)}</strong></div>`;
+      return `<div class="${active ? "active-hand-readout" : ""}"><span>${active ? "YOUR TURN · " : ""}HAND ${index + 1} · $${hand.wager}</span><strong>${displayTotal(hand.cards)}</strong>${visibleCards(hand.cards)}</div>`;
     }).join("")}`;
   if (tableScene) {
     state.cardAnimation = tableScene.update({
@@ -354,6 +362,8 @@ async function startRound() {
     return;
   }
   effect("shuffle");
+  elements.cameraView.value="player";
+  tableScene.setView("player");
   state.wager = amount;
   state.bankroll -= amount;
   state.wager = Math.min(state.wager, Math.min(MAX_BET, Math.max(MIN_BET, state.bankroll)));
@@ -426,6 +436,7 @@ async function playDealerHand() {
   state.phase = "dealer";
   state.hideHoleCard = false;
   render();
+  await state.cardAnimation;
   const hasLiveHand = state.playerHands.some((hand) => handValue(hand.cards) <= 21);
   while (hasLiveHand && handValue(state.dealerHand) < 17) await dealDealerCard();
   settleRound();

@@ -3,8 +3,8 @@ import * as THREE from "three";
 const FELT_Y = 1.12;
 const CARD_Y = FELT_Y + 0.047;
 const CARD_DEAL_MS = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 180 : 760;
-const CARD_WIDTH = 0.82;
-const CARD_DEPTH = 1.16;
+const CARD_WIDTH = 1.06;
+const CARD_DEPTH = 1.50;
 
 const COLORS = {
   felt: 0x126047,
@@ -17,44 +17,17 @@ const COLORS = {
   jacket: 0x17221f,
 };
 
-function ellipseShape(radiusX, radiusZ) {
-  const shape = new THREE.Shape();
-  shape.moveTo(radiusX, 0);
-  shape.bezierCurveTo(radiusX, radiusZ * 0.55, radiusX * 0.55, radiusZ, 0, radiusZ);
-  shape.bezierCurveTo(-radiusX * 0.55, radiusZ, -radiusX, radiusZ * 0.55, -radiusX, 0);
-  shape.bezierCurveTo(-radiusX, -radiusZ * 0.55, -radiusX * 0.55, -radiusZ, 0, -radiusZ);
-  shape.bezierCurveTo(radiusX * 0.55, -radiusZ, radiusX, -radiusZ * 0.55, radiusX, 0);
-  return shape;
-}
-
-function makeTextTexture(text, color = "#dcc58d") {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 128;
-  const context = canvas.getContext("2d");
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = color;
-  context.font = "600 38px Georgia, serif";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.letterSpacing = "7px";
-  context.fillText(text, canvas.width / 2, canvas.height / 2);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
 function pipPositions(count) {
   const center = 192;
   const columns = [112, 272];
   if (count === 2) return [[center, 145], [center, 399]];
-  if (count === 3) return [[center, 125], [center, center], [center, 419]];
+  if (count === 3) return [[center, 125], [center, 272], [center, 419]];
   if (count === 4) return columns.flatMap((x) => [[x, 145], [x, 399]]);
-  if (count === 5) return [...pipPositions(4), [center, center]];
-  if (count === 6) return columns.flatMap((x) => [[x, 128], [x, center], [x, 416]]);
+  if (count === 5) return [...pipPositions(4), [center, 272]];
+  if (count === 6) return columns.flatMap((x) => [[x, 128], [x, 272], [x, 416]]);
   if (count === 7) return [...pipPositions(6), [center, 190]];
   if (count === 8) return [...pipPositions(6), [center, 190], [center, 354]];
-  if (count === 9) return [108, center, 276].flatMap((x) => [[x, 145], [x, center], [x, 399]]);
+  if (count === 9) return [108, center, 276].flatMap((x) => [[x, 145], [x, 272], [x, 399]]);
   if (count === 10) {
     return [
       ...[108, 276].flatMap((x) => [[x, 125], [x, 220], [x, 324], [x, 419]]),
@@ -62,7 +35,7 @@ function pipPositions(count) {
       [center, 372],
     ];
   }
-  return [[center, center]];
+  return [[center, 272]];
 }
 
 function cardTexture(card, back = false) {
@@ -89,12 +62,12 @@ function cardTexture(card, back = false) {
   } else {
     const color = card.color === "red" ? "#ad3d35" : "#1d2823";
     context.fillStyle = color;
-    context.font = "bold 74px Georgia, serif";
+    context.font = "bold 90px Georgia, serif";
     context.textAlign = "left";
     context.textBaseline = "top";
-    context.fillText(card.rank, 36, 24);
+    context.fillText(card.rank, 20, 18);
     context.font = "66px Georgia, serif";
-    context.fillText(card.suit, 40, 100);
+    context.fillText(card.suit, 25, 106);
     if (["J", "Q", "K"].includes(card.rank)) {
       context.textAlign = "center";
       context.textBaseline = "middle";
@@ -125,10 +98,10 @@ function cardTexture(card, back = false) {
     context.rotate(Math.PI);
     context.textAlign = "left";
     context.textBaseline = "top";
-    context.font = "bold 74px Georgia, serif";
-    context.fillText(card.rank, 36, 24);
+    context.font = "bold 90px Georgia, serif";
+    context.fillText(card.rank, 20, 18);
     context.font = "66px Georgia, serif";
-    context.fillText(card.suit, 40, 100);
+    context.fillText(card.suit, 25, 106);
     context.restore();
   }
   const texture = new THREE.CanvasTexture(canvas);
@@ -146,153 +119,129 @@ function createBox(scene, geometry, material, position, options = {}) {
   return mesh;
 }
 
+// The straight edge faces the dealer. Local shape Y becomes negative world Z.
+function tabletop() {
+  const shape=new THREE.Shape();
+  shape.moveTo(-5.36,3.02);
+  shape.lineTo(5.36,3.02);
+  shape.quadraticCurveTo(6,3.02,6,2.38);
+  shape.lineTo(6,1.65);
+  shape.bezierCurveTo(6,-1.62,3.38,-3.65,0,-3.65);
+  shape.bezierCurveTo(-3.38,-3.65,-6,-1.62,-6,1.65);
+  shape.lineTo(-6,2.38);
+  shape.quadraticCurveTo(-6,3.02,-5.36,3.02);
+  return shape;
+}
+
+function printedFelt() {
+  const map=paint(2048,1280,c=>{
+    c.fillStyle='#116047';
+    c.fillRect(0,0,2048,1280);
+    c.translate(1024,640);
+    c.scale(170.667,160);
+    c.textAlign='center';
+    c.fillStyle=c.strokeStyle='#f5df9f';
+    c.lineWidth=.016;
+    c.font='900 .53px Arial';
+    c.fillText('BLACKJACK',0,-.19);
+    c.font='bold .26px Georgia';
+    c.fillText('PAYS 3 TO 2',0,.14);
+    c.font='.19px Georgia';
+    c.fillText('Dealer stands on all 17s',0,.43);
+    for(const offset of [0,.4]){
+      c.beginPath();
+      c.ellipse(0,-1.26+offset,3.65,1.98,0,.27,Math.PI-.27);
+      c.stroke();
+    }
+    c.font='bold .23px Georgia';
+    for(const side of [-1,1]){
+      c.save();
+      c.translate(side*2.06,.54);
+      c.rotate(-side*.36);
+      c.fillText(side<0?'INSURANCE':'PAYS 2 TO 1',0,.07);
+      c.restore();
+    }
+    for(let k=-3;k<=3;k++){
+      const a=k*.435;
+      c.save();
+      c.translate(4.71*Math.sin(a),-1.28+4.11*Math.cos(a));
+      c.rotate(-a);
+      c.beginPath();
+      c.roundRect(-.343,-.415,.686,.83,.065);
+      c.stroke();
+      c.restore();
+    }
+  });
+  map.anisotropy=8;
+  return map;
+}
+
 function createTable(scene) {
-  const legsMaterial = new THREE.MeshStandardMaterial({ map: surface(true), color: 0x8a4322, roughness: 0.38, metalness: 0.08 });
-  const bodyGeometry = new THREE.ExtrudeGeometry(ellipseShape(6.15, 3.48), {
-    depth: 0.45,
-    bevelEnabled: true,
-    bevelSegments: 3,
-    bevelSize: 0.12,
-    bevelThickness: 0.1,
-    curveSegments: 32,
-  });
-  bodyGeometry.rotateX(-Math.PI / 2);
-  const body = new THREE.Mesh(bodyGeometry, legsMaterial);
-  body.position.y = 0.52;
-  body.castShadow = true;
-  body.receiveShadow = true;
-  scene.add(body);
-
-  const rail = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.04, 12, 128), new THREE.MeshStandardMaterial({
-    map: surface(true), color: 0x984720,
-    roughness: 0.32,
-    metalness: 0.14,
-  }));
-  rail.material.map.repeat.set(12,1);
-  rail.scale.set(6.02, 3.35, 1);
-  rail.rotation.x = -Math.PI / 2;
-  rail.position.y = FELT_Y;
-  rail.castShadow = true;
-  rail.receiveShadow = true;
-  scene.add(rail);
-  // Sweep a consistent rail cross-section around the elliptical playing surface.
-  function band(rx,rz,height,radius,material) {
-    const path=new THREE.CatmullRomCurve3(Array.from({length:96},(_,i)=>{
-      const angle=i*Math.PI/48;
-      return new THREE.Vector3(rx*Math.cos(angle),height,rz*Math.sin(angle));
-    }),true);
-    const mesh=new THREE.Mesh(new THREE.TubeGeometry(path,192,radius,12,true),material);
-    mesh.castShadow=radius>.04;
-    mesh.receiveShadow=true;
-    scene.add(mesh);
+  const shape=tabletop();
+  const wood=new THREE.MeshStandardMaterial({color:0xa04926,map:surface(true),roughness:.31});
+  const brass=new THREE.MeshStandardMaterial({color:0xffbe62,metalness:.78,roughness:.22});
+  const leather=new THREE.MeshStandardMaterial({color:0x241916,roughness:.41,bumpMap:surface(false),bumpScale:.009});
+  leather.bumpMap.repeat.set(24,1);
+  const black=new THREE.MeshStandardMaterial({color:0x100907,roughness:.56});
+  function slab(scale,y,depth,material){
+    const geo=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:48});
+    geo.rotateX(-Math.PI/2);
+    const part=createBox(scene,geo,material,[0,y,0]);
+    part.scale.set(scale,1,scale);
   }
-  const brass=new THREE.MeshStandardMaterial({color:0xd9a25a,metalness:.82,roughness:.26});
-  const leather=new THREE.MeshStandardMaterial({
-    color:0x291819,roughness:.43,bumpMap:surface(false),bumpScale:.012
-  });
-  leather.bumpMap.repeat.set(22,1);
-  band(6.13,3.46,1.105,.137,leather);
-  band(6.13,3.46,1.239,.006,new THREE.MeshStandardMaterial({color:0xae8159}));
-  band(5.79,3.14,1.16,.018,brass);
-  band(6.248,3.579,.84,.021,brass);
-  const ink=new THREE.MeshStandardMaterial({color:0xb69e63,roughness:1});
-  band(5.47,2.91,FELT_Y+.004,.008,ink);
-  band(5.42,2.86,FELT_Y+.004,.004,ink);
-  for(const side of [-1,1]){
-    for(const [x,z] of [[2.66,1.48],[4.22,.56]]){
-      const ring=new THREE.Mesh(new THREE.RingGeometry(.414,.43,64),ink);
-      ring.rotation.x=-Math.PI/2;
-      ring.position.set(side*x,FELT_Y+.006,z);
-      scene.add(ring);
-    }
-    const socket=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.028,48),leather);
-    socket.position.set(side*4.52,FELT_Y+.012,-.91);
-    scene.add(socket);
-    const lip=new THREE.Mesh(new THREE.TorusGeometry(.316,.027,10,48),brass);
-    lip.position.copy(socket.position);
-    lip.rotation.x=Math.PI/2;
-    scene.add(lip);
+  function edge(scale,y,r,material){
+    const points=shape.getSpacedPoints(180).slice(0,-1).map(p=>new THREE.Vector3(p.x*scale,y,-p.y*scale));
+    const curve=new THREE.CatmullRomCurve3(points,true);
+    createBox(scene,new THREE.TubeGeometry(curve,256,r,14,true),material,[0,0,0]);
   }
-
-  const feltGeometry = new THREE.ShapeGeometry(ellipseShape(5.78, 3.12), 40);
-  feltGeometry.rotateX(-Math.PI / 2);
+  slab(.79,-1.58,2.36,new THREE.MeshStandardMaterial({color:0x68251a,map:wood.map}));
+  slab(.81,-1.6,.16,black);
+  edge(.795,.56,.032,brass);
+  edge(.97,-.96,.055,brass);
+  for(let k=-3;k<=3;k++){
+    const a=k*.44;
+    const point=r=>new THREE.Vector3(6*r*Math.sin(a),-.96,r*(5.3*Math.cos(a)-1.65));
+    scene.add(cylinderBetween(point(.74),point(.98),.036,brass));
+  }
+  slab(1,.69,.41,wood);
+  edge(1,1.1,.254,leather);
+  edge(.992,1.351,.007,wood);
+  edge(.876,1.114,.022,brass);
+  const geo=new THREE.ShapeGeometry(shape,64);
+  const {position,uv}=geo.attributes;
+  for(let i=0;i<position.count;i++)uv.setXY(i,position.getX(i)/12+.5,position.getY(i)/8+.5);
+  geo.rotateX(-Math.PI/2);
   const weave=surface(false);
-  weave.repeat.set(.34,.34);
-  const felt = new THREE.Mesh(feltGeometry, new THREE.MeshStandardMaterial({
-    map: weave, bumpMap: weave, bumpScale: .009, color: COLORS.felt,
-    roughness: 0.93,
-    metalness: 0,
-  }));
-  felt.position.y = FELT_Y;
-  felt.receiveShadow = true;
-  scene.add(felt);
-
-  const inlay = new THREE.Mesh(
-    new THREE.PlaneGeometry(7.5, 0.012),
-    new THREE.MeshBasicMaterial({ color: 0xc6a76c, transparent: true, opacity: 0.68 }),
-  );
-  inlay.rotation.x = -Math.PI / 2;
-  inlay.position.set(0, FELT_Y + 0.012, -0.22);
-  scene.add(inlay);
-
-  for (const x of [-4.3, 4.3]) {
-    for (const z of [-2.25, 2.25]) {
-      const leg = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18, 0.28, 0.8, 20),
-        legsMaterial,
-      );
-      leg.position.set(x, 0.22, z);
-      leg.castShadow = true;
-      scene.add(leg);
-      const foot = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.42, 0.42, 0.1, 24),
-        legsMaterial,
-      );
-      foot.position.set(x, -0.22, z);
-      foot.castShadow = true;
-      scene.add(foot);
-    }
+  weave.repeat.set(4,3);
+  const felt=createBox(scene,geo,new THREE.MeshStandardMaterial({
+    map:printedFelt(),bumpMap:weave,bumpScale:.018,roughness:1
+  }),[0,FELT_Y,0],{castShadow:false});
+  felt.scale.set(.875,1,.875);
+  for(let k=-3;k<=3;k++){
+    const a=k*.47;
+    const x=5.55*Math.sin(a),z=4.91*Math.cos(a)-1.53;
+    const hole=createBox(scene,new THREE.CircleGeometry(.231,48),black,[x,1.107,z]);
+    hole.rotation.x=-Math.PI/2;
+    const rim=createBox(scene,new THREE.TorusGeometry(.232,.03,12,48),brass,[x,1.122,z]);
+    rim.rotation.x=Math.PI/2;
   }
-
-  const mark = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.1, 0.66),
-    new THREE.MeshBasicMaterial({ map: makeTextTexture("BLACKJACK PAYS 3 TO 2"), transparent: true, depthWrite: false }),
-  );
-  mark.rotation.x = -Math.PI / 2;
-  mark.position.set(0, FELT_Y + 0.02, 0.18);
-  scene.add(mark);
-
-  const insurance = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.12, 0.39),
-    new THREE.MeshBasicMaterial({ map: makeTextTexture("INSURANCE 2 TO 1", "#b8c5a5"), transparent: true, depthWrite: false }),
-  );
-  insurance.rotation.x = -Math.PI / 2;
-  insurance.position.set(0, FELT_Y + 0.02, -0.32);
-  scene.add(insurance);
-
-  const stool = new THREE.Group();
-  const seat = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.78, 0.72, 0.23, 36),
-    new THREE.MeshStandardMaterial({ color: 0x25231d, roughness: 0.68 }),
-  );
-  seat.position.y = 0.78;
-  seat.castShadow = true;
-  stool.add(seat);
-  const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.13, 0.18, 0.68, 20),
-    new THREE.MeshStandardMaterial({ color: 0x665038, metalness: 0.42, roughness: 0.4 }),
-  );
-  stem.position.y = 0.31;
-  stool.add(stem);
-  const footRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.47, 0.045, 10, 36),
-    new THREE.MeshStandardMaterial({ color: 0x8a6c45, metalness: 0.58, roughness: 0.35 }),
-  );
-  footRing.rotation.x = Math.PI / 2;
-  footRing.position.y = 0.19;
-  stool.add(footRing);
-  stool.position.set(0, 0, 4.25);
-  scene.add(stool);
+  // Dealer's chip tray, with one instanced draw for all nine rolls.
+  createBox(scene,new THREE.BoxGeometry(3.28,.1,.79),wood,[0,1.18,-2.26]);
+  createBox(scene,new THREE.BoxGeometry(3.14,.06,.69),black,[0,1.24,-2.26]);
+  const rolls=new THREE.InstancedMesh(new THREE.CylinderGeometry(.15,.15,.049,24),
+    new THREE.MeshStandardMaterial({roughness:.47}),108);
+  const pose=new THREE.Object3D();
+  pose.rotation.x=Math.PI/2;
+  const colors=[0xfbe6c6,0xcb3424,0x184b94,0x147348,0x201a18];
+  for(let i=0;i<108;i++){
+    const col=Math.floor(i/12);
+    pose.position.set((col-4)*.343,1.31,-2.55+(i%12)*.053);
+    pose.updateMatrix();
+    rolls.setMatrixAt(i,pose.matrix);
+    rolls.setColorAt(i,new THREE.Color(i%4===0 ? 0xf1dfc0 : colors[Math.min(col,8-col)]));
+  }
+  rolls.castShadow=true;
+  scene.add(rolls);
 }
 
 function cylinderBetween(a, b, radius, material) {
@@ -440,7 +389,7 @@ function createShoe(scene) {
     deckCard.rotation.y = -0.12;
     shoe.add(deckCard);
   }
-  shoe.position.set(-1.65, FELT_Y, -2.5);
+  shoe.position.set(-3.51, FELT_Y, -1.77);
   scene.add(shoe);
   return shoe;
 }
@@ -497,6 +446,21 @@ function lounge(scene) {
     new THREE.MeshBasicMaterial({map,side:THREE.BackSide,fog:false}));
   walls.position.y=5.6;
   scene.add(walls);
+  const brass=new THREE.MeshStandardMaterial({color:0xf7ad4a,metalness:.74,roughness:.26});
+  const panel=new THREE.MeshStandardMaterial({color:0x371c13,map:surface(true)});
+  const glow=new THREE.MeshBasicMaterial({color:0xffdb8e,toneMapped:false});
+  for(const side of [-1,1]){
+    const x=side*4.85;
+    createBox(scene,new THREE.CylinderGeometry(.94,.76,2.38,40),panel,[x,-.42,-5.66]);
+    createBox(scene,new THREE.CylinderGeometry(1,1,.084,40),brass,[x,.8,-5.66]);
+    createBox(scene,new THREE.CylinderGeometry(.36,.4,.105,32),brass,[x,.9,-5.66]);
+    createBox(scene,new THREE.CylinderGeometry(.064,.09,1.18,20),brass,[x,1.5,-5.66]);
+    createBox(scene,new THREE.SphereGeometry(.64,32,16,0,Math.PI*2,0,Math.PI/2),brass,[x,2.01,-5.66]);
+    createBox(scene,new THREE.CylinderGeometry(.62,.62,.065,32),glow,[x,2,-5.66]);
+    const light=new THREE.PointLight(0xff993c,8,5);
+    light.position.set(x,1.83,-5.3);
+    scene.add(light);
+  }
   // Large overhead softboxes and amber sconces reflected by polished surfaces.
   const studio=paint(512,256,c=>{
     c.fillStyle='#171317';
@@ -567,7 +531,7 @@ function createChips(scene) {
   }
   function tick(now){
     const t=smoothstep(THREE.MathUtils.clamp((now-started-(result?380:0))/550,0,1));
-    stack.position.set(0,FELT_Y+.02+(result ? .38*t:0),2.54+(result?(result==='loss'?-4.8:1.6)*t:0));
+    stack.position.set(0,FELT_Y+.02+(result ? .38*t:0),2.89+(result?(result==='loss'?-4.8:1.6)*t:0));
     stack.scale.setScalar(result?1-t:.82+.18*t);
   }
   return {update,tick};
@@ -579,7 +543,7 @@ function makeCardMaterials(card, hidden) {
   return [
     edge,
     edge,
-    new THREE.MeshStandardMaterial({ map: texture, roughness: 0.64 }),
+    new THREE.MeshBasicMaterial({ map: texture, toneMapped:false }),
     new THREE.MeshStandardMaterial({ map: cardTexture(card,true), roughness: .56 }),
     edge,
     edge,
@@ -627,23 +591,25 @@ export function createBlackjackScene(canvas) {
 
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 60);
   const target = new THREE.Vector3(0, 1.1, -0.35);
-  let cameraRadius = 12.4;
+  let cameraRadius = 14.6;
   const minimumCameraRadius = 7;
   const maximumCameraRadius = 22;
-  let cameraAzimuth = 0;
-  let cameraPolar = 1.04;
+  let cameraAzimuth = .25;
+  let cameraPolar = .99;
   const cameraViews = {
-    overview: { target: [0, 1.1, -0.35], radius: 12.4, polar: 1.04, azimuth: 0 },
+    overview: { target: [0, 1.1, -0.35], radius: 14.6, polar: .99, azimuth: .25 },
     dealer: { target: [0, 1.9, -2.35], radius: 8.6, polar: 1.2, azimuth: 0 },
-    player: { target: [0, 1.1, 1.45], radius: 8.6, polar: 1.16, azimuth: 0 },
+    player: { target: [0, 1.1, .22], radius: 9.7, polar: .49, azimuth: 0 },
   };
   const destination = new THREE.Vector3();
   const focus = target.clone();
+  let currentView="overview";
   function placeCamera() {
+    const radius=cameraRadius*(currentView==="overview" ? Math.max(1,Math.min(1.48,1.43/camera.aspect)) : 1);
     destination.set(
-      target.x + cameraRadius * Math.sin(cameraPolar) * Math.sin(cameraAzimuth),
-      target.y + cameraRadius * Math.cos(cameraPolar),
-      target.z + cameraRadius * Math.sin(cameraPolar) * Math.cos(cameraAzimuth),
+      target.x + radius * Math.sin(cameraPolar) * Math.sin(cameraAzimuth),
+      target.y + radius * Math.cos(cameraPolar),
+      target.z + radius * Math.sin(cameraPolar) * Math.cos(cameraAzimuth),
     );
     if (!camera.position.lengthSq()) camera.position.copy(destination);
   }
@@ -654,6 +620,7 @@ export function createBlackjackScene(canvas) {
   function setView(name) {
     const view = cameraViews[name];
     if (!view) return;
+    currentView=name;
     target.set(...view.target);
     cameraRadius = view.radius;
     cameraPolar = view.polar;
@@ -685,10 +652,10 @@ export function createBlackjackScene(canvas) {
 
   const floor = new THREE.Mesh(
     new THREE.CircleGeometry(10, 96),
-    new THREE.MeshStandardMaterial({ color: 0x171b18, roughness: 0.31 }),
+    new THREE.MeshStandardMaterial({ color: 0x08291e, roughness: .91, map: surface(false) }),
   );
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.32;
+  floor.position.y = -1.61;
   floor.receiveShadow = true;
   scene.add(floor);
   lounge(scene);
@@ -719,15 +686,6 @@ export function createBlackjackScene(canvas) {
   const cards = new Map();
   const cardIds = new WeakMap();
   let nextCardId = 0;
-  const inlayTexture = makeTextTexture("THE GREEN ROOM", "#d0b87d");
-  const sign = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.2, 0.55),
-    new THREE.MeshBasicMaterial({ map: inlayTexture, transparent: true, depthWrite: false }),
-  );
-  sign.position.set(0, 2.45, -4.28);
-  sign.rotation.y = Math.PI;
-  scene.add(sign);
-
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const pointerPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -FELT_Y);
@@ -758,7 +716,7 @@ export function createBlackjackScene(canvas) {
       cameraAzimuth -= (event.clientX - previousPointer.x) * 0.004;
       cameraPolar = THREE.MathUtils.clamp(
         cameraPolar + (event.clientY - previousPointer.y) * 0.0025,
-        0.72,
+        0.28,
         1.28,
       );
       previousPointer = { x: event.clientX, y: event.clientY };
@@ -799,7 +757,7 @@ export function createBlackjackScene(canvas) {
   function animateTo(mesh, destination, angle = 0, duration = CARD_DEAL_MS, fromShoe = false) {
     const from = mesh.position.clone();
     const origin = fromShoe
-      ? new THREE.Vector3(-1.65, CARD_Y + 0.48, -2.78)
+      ? new THREE.Vector3(-3.51, CARD_Y + 0.48, -1.77)
       : from;
     mesh.position.copy(origin);
     mesh.rotation.set(fromShoe ? -0.45 : mesh.rotation.x, angle + (fromShoe ? -0.28 : 0), fromShoe ? Math.PI : mesh.rotation.z);
@@ -820,10 +778,10 @@ export function createBlackjackScene(canvas) {
   }
 
   function cardPosition(seat, handIndex, cardIndex, cardCount) {
-    const centerX = seat === "dealer" ? 0 : (handIndex - (stateHandCount - 1) / 2) * 2.0;
-    const centerZ = seat === "dealer" ? -1.55 : 1.62;
+    const centerX = seat === "dealer" ? 0 : (handIndex - (stateHandCount - 1) / 2) * 2.52;
+    const centerZ = seat === "dealer" ? -1.02 : 1.48;
     return new THREE.Vector3(
-      centerX + (cardIndex - (cardCount - 1) / 2) * 0.43,
+      centerX + (cardIndex - (cardCount - 1) / 2) * Math.min(.76,(seat==="player" && stateHandCount>1 ? 1.34 : 4.1)/Math.max(1,cardCount-1)),
       CARD_Y + cardIndex * 0.019,
       centerZ + (seat === "dealer" ? 0 : 0),
     );
@@ -851,9 +809,9 @@ export function createBlackjackScene(canvas) {
     activeHandIndicator.visible = ["player", "dealing"].includes(snapshot.phase) && Boolean(activeHand);
     if (activeHandIndicator.visible) {
       activeHandIndicator.position.set(
-        (snapshot.activeHandIndex - (stateHandCount - 1) / 2) * 2.0,
+        (snapshot.activeHandIndex - (stateHandCount - 1) / 2) * 2.52,
         0,
-        1.62,
+        1.48,
       );
       const spread = 1.08 + Math.max(0, activeHand.cards.length - 2) * 0.18;
       activeHandGlow.scale.set(spread, 1.05, 1);
@@ -876,7 +834,7 @@ export function createBlackjackScene(canvas) {
       let mesh = cards.get(key);
       if (!mesh) {
         mesh = createCardMesh(entry.card, entry.hidden);
-        mesh.position.set(-1.65, CARD_Y + 0.48, -2.78);
+        mesh.position.set(-3.51, CARD_Y + 0.48, -1.77);
         scene.add(mesh);
         cards.set(key, mesh);
         motions.push(animateTo(mesh, position, angle, CARD_DEAL_MS, true));
@@ -885,7 +843,7 @@ export function createBlackjackScene(canvas) {
           mesh.userData.hidden = entry.hidden;
           motions.push(animateTo(mesh,position,angle,Math.min(510,CARD_DEAL_MS)));
         }
-        if (!mesh.userData.motion && mesh.position.distanceTo(position) > 0.2) {
+        if (!mesh.userData.motion && mesh.position.distanceTo(position) > 0.01) {
           motions.push(animateTo(mesh, position, angle, 420, false));
         }
       }
@@ -921,7 +879,7 @@ export function createBlackjackScene(canvas) {
       const progress = Math.min(1, (now - motion.startedAt) / motion.duration);
       const eased = smoothstep(progress);
       mesh.position.lerpVectors(motion.from, motion.to, eased);
-      if (motion.rotationFrom.z !== motion.rotationTo.z) mesh.position.y += .52*Math.sin(Math.PI*eased);
+      if (motion.rotationFrom.z !== motion.rotationTo.z) mesh.position.y += .62*Math.sin(Math.PI*eased);
       mesh.rotation.set(
         THREE.MathUtils.lerp(motion.rotationFrom.x, motion.rotationTo.x, eased),
         THREE.MathUtils.lerp(motion.rotationFrom.y, motion.rotationTo.y, eased),

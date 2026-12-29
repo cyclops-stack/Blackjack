@@ -335,3 +335,19 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   .scene-hand-readout strong { font-size:11px }
 }
 @media(prefers-reduced-motion:reduce) { .table-stage .round-message { animation:none } }
+
+.scene-hand-readout { max-width:23%; }
+.scene-hand-readout > div { background:rgba(9,15,12,.91); min-width:0; }
+.mini-cards { display:flex; gap:3px; flex-wrap:wrap; margin-top:3px }
+.mini-cards b { display:grid; place-items:center; min-width:34px; min-height:42px; padding:3px; border-radius:4px; background:#fffbef; color:#131d23; font:700 17px Georgia,serif; box-shadow:0 2px 4px #0006 }
+.mini-cards b.red { color:#b51e30 }
+.mini-cards b.concealed { color:#f2d286; background:#174535; border:1px solid #dbb974 }
+@media(max-width:760px) {
+  .scene-hand-readout { top:8px; left:6px; right:6px; max-width:none; flex-direction:row; gap:4px }
+  .scene-hand-readout > div { padding:4px 6px; max-width:48%; gap:1px }
+  .scene-hand-readout .active-hand-readout { transform:none }
+  .stage-topline { display:none }
+  .mini-cards { gap:2px; margin:1px 0 }
+  .mini-cards b { min-height:25px; min-width:22px; font-size:13px; padding:1px }
+  .scene-camera-controls { bottom:46px }
+}
