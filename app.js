@@ -15,6 +15,7 @@ const CARD_DEAL_PAUSE = 150;
 const elements = {
   balance: document.querySelector("#balance"),
   betAmount: document.querySelector("#bet-amount"),
+  betLabel: document.querySelector("#bet-label"),
   betCard: document.querySelector("#bet-card"),
   betDown: document.querySelector("#bet-down"),
   betUp: document.querySelector("#bet-up"),
@@ -22,6 +23,9 @@ const elements = {
   tableCanvas: document.querySelector("#table-canvas"),
   sceneHandReadout: document.querySelector("#scene-hand-readout"),
   sceneError: document.querySelector("#scene-error"),
+  zoomIn: document.querySelector("#zoom-in"),
+  zoomOut: document.querySelector("#zoom-out"),
+  cameraView: document.querySelector("#camera-view"),
   dealerHand: document.querySelector("#dealer-hand"),
   dealerTotal: document.querySelector("#dealer-total"),
   playerHands: document.querySelector("#player-hands"),
@@ -171,15 +175,16 @@ function renderPlayerHands() {
 function render() {
   const isPlaying = state.phase === "player";
   const isBetting = state.phase === "betting";
-  const canBet = isBetting && state.bankroll >= MIN_BET;
+  const canBet = state.bankroll >= MIN_BET;
   const hand = state.playerHands[state.activeHandIndex];
   elements.balance.textContent = state.bankroll.toLocaleString("en-US");
   elements.betAmount.value = state.wager;
-  elements.betAmount.disabled = !isBetting;
+  elements.betAmount.disabled = !canBet;
+  elements.betLabel.textContent = ["player", "dealing", "dealer"].includes(state.phase) ? "NEXT HAND BET" : "YOUR BET";
   elements.betDown.disabled = !canBet || state.wager <= MIN_BET;
   elements.betUp.disabled = !canBet || state.wager >= Math.min(MAX_BET, state.bankroll);
-  elements.betCard.style.opacity = isBetting ? "1" : ".55";
-  elements.betCard.style.pointerEvents = isBetting ? "auto" : "none";
+  elements.betCard.style.opacity = canBet ? "1" : ".55";
+  elements.betCard.style.pointerEvents = canBet ? "auto" : "none";
   elements.dealButton.disabled = !state.sceneReady || (isBetting && !canBet);
   elements.dealButtonText.textContent = !state.sceneReady
     ? "Loading 3D table…"
@@ -203,14 +208,18 @@ function render() {
   elements.dealerTotal.textContent = displayTotal(state.dealerHand, state.hideHoleCard);
   elements.sceneHandReadout.innerHTML = `
     <div><span>DEALER</span><strong>${displayTotal(state.dealerHand, state.hideHoleCard) || "Waiting for deal"}</strong></div>
-    ${state.playerHands.map((hand, index) => `<div><span>HAND ${index + 1} · $${hand.wager}</span><strong>${displayTotal(hand.cards)}</strong></div>`).join("")}`;
+    ${state.playerHands.map((hand, index) => {
+      const active = ["player", "dealing"].includes(state.phase) && index === state.activeHandIndex;
+      return `<div class="${active ? "active-hand-readout" : ""}"><span>${active ? "YOUR TURN · " : ""}HAND ${index + 1} · $${hand.wager}</span><strong>${displayTotal(hand.cards)}</strong></div>`;
+    }).join("")}`;
   if (tableScene) {
     state.cardAnimation = tableScene.update({
       dealerHand: state.dealerHand,
       playerHands: state.playerHands,
+      activeHandIndex: state.activeHandIndex,
       hideHoleCard: state.hideHoleCard,
       phase: state.phase,
-      wager: state.wager,
+      wager: hand?.wager ?? state.wager,
       result: elements.message.dataset.result || "",
     });
   }
@@ -254,7 +263,7 @@ function pause(ms) {
 }
 
 function setWager(value) {
-  if (state.phase !== "betting") return;
+  if (state.bankroll < MIN_BET) return;
   const rounded = Math.round(Number(value) / BET_STEP) * BET_STEP;
   state.wager = Math.min(Math.max(rounded, MIN_BET), Math.min(MAX_BET, Math.max(MIN_BET, state.bankroll)));
   render();
@@ -270,6 +279,7 @@ async function startRound() {
   }
   state.wager = amount;
   state.bankroll -= amount;
+  state.wager = Math.min(state.wager, Math.min(MAX_BET, Math.max(MIN_BET, state.bankroll)));
   if (state.deck.length === 0) state.deck = createDeck();
   state.playerHands = [{ cards: [], wager: amount, splitAces: false, stood: false }];
   state.dealerHand = [];
@@ -471,7 +481,7 @@ elements.dealButton.addEventListener("click", () => {
       state.phase = "betting";
       state.playerHands = [];
       state.dealerHand = [];
-      state.wager = Math.min(100, Math.max(MIN_BET, state.bankroll));
+      state.wager = Math.min(state.wager, Math.min(MAX_BET, Math.max(MIN_BET, state.bankroll)));
       state.activeHandIndex = 0;
       state.splitUsed = false;
       setMessage("Place your bet to get started");
@@ -504,6 +514,9 @@ render();
 import("./table3d.js")
   .then(({ createBlackjackScene }) => {
     tableScene = createBlackjackScene(elements.tableCanvas);
+    elements.zoomIn.addEventListener("click", () => tableScene.zoom(-1));
+    elements.zoomOut.addEventListener("click", () => tableScene.zoom(1));
+    elements.cameraView.addEventListener("change", () => tableScene.setView(elements.cameraView.value));
     state.sceneReady = true;
     render();
   })

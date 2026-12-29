@@ -44,6 +44,27 @@ function makeTextTexture(text, color = "#dcc58d") {
   return texture;
 }
 
+function pipPositions(count) {
+  const center = 192;
+  const columns = [112, 272];
+  if (count === 2) return [[center, 145], [center, 399]];
+  if (count === 3) return [[center, 125], [center, center], [center, 419]];
+  if (count === 4) return columns.flatMap((x) => [[x, 145], [x, 399]]);
+  if (count === 5) return [...pipPositions(4), [center, center]];
+  if (count === 6) return columns.flatMap((x) => [[x, 128], [x, center], [x, 416]]);
+  if (count === 7) return [...pipPositions(6), [center, 190]];
+  if (count === 8) return [...pipPositions(6), [center, 190], [center, 354]];
+  if (count === 9) return [108, center, 276].flatMap((x) => [[x, 145], [x, center], [x, 399]]);
+  if (count === 10) {
+    return [
+      ...[108, 276].flatMap((x) => [[x, 125], [x, 220], [x, 324], [x, 419]]),
+      [center, 172],
+      [center, 372],
+    ];
+  }
+  return [[center, center]];
+}
+
 function cardTexture(card, back = false) {
   const canvas = document.createElement("canvas");
   canvas.width = 384;
@@ -74,10 +95,24 @@ function cardTexture(card, back = false) {
     context.fillText(card.rank, 36, 24);
     context.font = "66px Georgia, serif";
     context.fillText(card.suit, 40, 100);
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.font = "210px Georgia, serif";
-    context.fillText(card.suit, canvas.width / 2, canvas.height / 2 + 25);
+    if (["J", "Q", "K"].includes(card.rank)) {
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.strokeStyle = color;
+      context.lineWidth = 5;
+      context.strokeRect(78, 142, 228, 260);
+      context.font = "bold 188px Georgia, serif";
+      context.fillText(card.rank, canvas.width / 2, 266);
+      context.font = "72px Georgia, serif";
+      context.fillText(card.suit, canvas.width / 2, 354);
+    } else {
+      const count = card.rank === "A" ? 1 : Number(card.rank);
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.font = card.rank === "A" ? "176px Georgia, serif" : "66px Georgia, serif";
+      const positions = card.rank === "A" ? [[canvas.width / 2, canvas.height / 2]] : pipPositions(count);
+      for (const [x, y] of positions) context.fillText(card.suit, x, y);
+    }
     context.save();
     context.translate(canvas.width, canvas.height);
     context.rotate(Math.PI);
@@ -413,11 +448,16 @@ export function createBlackjackScene(canvas) {
 
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 60);
   const target = new THREE.Vector3(0, 1.1, -0.35);
-  let cameraRadius = 16.8;
-  let minimumCameraRadius = 12;
-  let maximumCameraRadius = 22;
+  let cameraRadius = 12.4;
+  const minimumCameraRadius = 7;
+  const maximumCameraRadius = 22;
   let cameraAzimuth = 0;
   let cameraPolar = 1.04;
+  const cameraViews = {
+    overview: { target: [0, 1.1, -0.35], radius: 12.4, polar: 1.04, azimuth: 0 },
+    dealer: { target: [0, 1.9, -2.35], radius: 8.6, polar: 1.2, azimuth: 0 },
+    player: { target: [0, 1.1, 1.45], radius: 8.6, polar: 1.16, azimuth: 0 },
+  };
   function placeCamera() {
     camera.position.set(
       target.x + cameraRadius * Math.sin(cameraPolar) * Math.sin(cameraAzimuth),
@@ -425,6 +465,19 @@ export function createBlackjackScene(canvas) {
       target.z + cameraRadius * Math.sin(cameraPolar) * Math.cos(cameraAzimuth),
     );
     camera.lookAt(target);
+  }
+  function zoom(direction) {
+    cameraRadius = THREE.MathUtils.clamp(cameraRadius + direction * 1.35, minimumCameraRadius, maximumCameraRadius);
+    placeCamera();
+  }
+  function setView(name) {
+    const view = cameraViews[name];
+    if (!view) return;
+    target.set(...view.target);
+    cameraRadius = view.radius;
+    cameraPolar = view.polar;
+    cameraAzimuth = view.azimuth;
+    placeCamera();
   }
   placeCamera();
 
@@ -458,6 +511,25 @@ export function createBlackjackScene(canvas) {
   const dealer = createDealer(scene);
   createShoe(scene);
   const chips = createChips(scene);
+  const activeHandIndicator = new THREE.Group();
+  const activeHandGlow = new THREE.Mesh(
+    new THREE.CircleGeometry(1, 64),
+    new THREE.MeshBasicMaterial({ color: COLORS.gold, transparent: true, opacity: 0.14, depthWrite: false }),
+  );
+  activeHandGlow.rotation.x = -Math.PI / 2;
+  activeHandGlow.position.y = FELT_Y + 0.018;
+  activeHandGlow.scale.set(1.05, 1.05, 1);
+  activeHandIndicator.add(activeHandGlow);
+  const activeHandRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1, 0.022, 8, 64),
+    new THREE.MeshBasicMaterial({ color: COLORS.gold, transparent: true, opacity: 0.9 }),
+  );
+  activeHandRing.rotation.x = Math.PI / 2;
+  activeHandRing.position.y = FELT_Y + 0.035;
+  activeHandRing.scale.set(1.08, 1.08, 1);
+  activeHandIndicator.add(activeHandRing);
+  activeHandIndicator.visible = false;
+  scene.add(activeHandIndicator);
 
   const cards = new Map();
   const cardIds = new WeakMap();
@@ -517,12 +589,7 @@ export function createBlackjackScene(canvas) {
   canvas.addEventListener("lostpointercapture", endDrag);
   canvas.addEventListener("wheel", (event) => {
     event.preventDefault();
-    cameraRadius = THREE.MathUtils.clamp(
-      cameraRadius + event.deltaY * 0.008,
-      minimumCameraRadius,
-      maximumCameraRadius,
-    );
-    placeCamera();
+    zoom(Math.sign(event.deltaY) * Math.min(1.35, Math.abs(event.deltaY) * 0.008));
   }, { passive: false });
 
   const timer = new THREE.Timer();
@@ -533,10 +600,6 @@ export function createBlackjackScene(canvas) {
     if (!width || !height) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    const fitRadius = 6.45 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
-    minimumCameraRadius = Math.max(12, fitRadius);
-    maximumCameraRadius = Math.max(22, minimumCameraRadius + 6);
-    cameraRadius = THREE.MathUtils.clamp(cameraRadius, minimumCameraRadius, maximumCameraRadius);
     camera.updateProjectionMatrix();
     placeCamera();
   });
@@ -618,6 +681,18 @@ export function createBlackjackScene(canvas) {
       });
     };
     stateHandCount = Math.max(1, snapshot.playerHands.length);
+    const activeHand = snapshot.playerHands[snapshot.activeHandIndex];
+    activeHandIndicator.visible = ["player", "dealing"].includes(snapshot.phase) && Boolean(activeHand);
+    if (activeHandIndicator.visible) {
+      activeHandIndicator.position.set(
+        (snapshot.activeHandIndex - (stateHandCount - 1) / 2) * 2.0,
+        0,
+        1.62,
+      );
+      const spread = 1.08 + Math.max(0, activeHand.cards.length - 2) * 0.18;
+      activeHandGlow.scale.set(spread, 1.05, 1);
+      activeHandRing.scale.set(spread, 1.08, 1);
+    }
     addHand({ cards: snapshot.dealerHand }, "dealer");
     snapshot.playerHands.forEach((hand, index) => addHand(hand, "player", index));
 
@@ -663,6 +738,7 @@ export function createBlackjackScene(canvas) {
       arm.rotation.z = THREE.MathUtils.damp(arm.rotation.z, activeDeal ? 0.16 : 0, 8, delta);
     }
     dealer.position.y = 0.46 + Math.sin(elapsed * 1.2) * 0.018;
+    activeHandGlow.material.opacity = 0.12 + Math.sin(elapsed * 2.8) * 0.035;
 
     for (const mesh of cards.values()) {
       const motion = mesh.userData.motion;
@@ -686,6 +762,8 @@ export function createBlackjackScene(canvas) {
 
   return {
     update,
+    zoom,
+    setView,
     dispose() {
       resizeObserver.disconnect();
       renderer.dispose();
