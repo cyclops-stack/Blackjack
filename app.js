@@ -10,7 +10,6 @@ const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 const MIN_BET = 25;
 const MAX_BET = 500;
 const BET_STEP = 25;
-const CARD_DEAL_DURATION = 540;
 const CARD_DEAL_PAUSE = 150;
 
 const elements = {
@@ -20,9 +19,11 @@ const elements = {
   betDown: document.querySelector("#bet-down"),
   betUp: document.querySelector("#bet-up"),
   table: document.querySelector("#blackjack-table"),
+  tableCanvas: document.querySelector("#table-canvas"),
+  sceneHandReadout: document.querySelector("#scene-hand-readout"),
+  sceneError: document.querySelector("#scene-error"),
   dealerHand: document.querySelector("#dealer-hand"),
   dealerTotal: document.querySelector("#dealer-total"),
-  cardShoe: document.querySelector("#card-shoe"),
   playerHands: document.querySelector("#player-hands"),
   message: document.querySelector("#round-message"),
   messageText: document.querySelector("#message-text"),
@@ -53,10 +54,11 @@ const state = {
   canDouble: false,
   activeHandIndex: 0,
   splitUsed: false,
-  pendingDeal: null,
   cardAnimation: Promise.resolve(),
+  sceneReady: false,
   stats: { wins: 0, losses: 0, pushes: 0 },
 };
+let tableScene = null;
 
 function readSavedSession() {
   try {
@@ -178,8 +180,10 @@ function render() {
   elements.betUp.disabled = !canBet || state.wager >= Math.min(MAX_BET, state.bankroll);
   elements.betCard.style.opacity = isBetting ? "1" : ".55";
   elements.betCard.style.pointerEvents = isBetting ? "auto" : "none";
-  elements.dealButton.disabled = isBetting && !canBet;
-  elements.dealButtonText.textContent = isBetting ? "Deal cards" : state.phase === "settled" ? "New hand" : "Hand in play";
+  elements.dealButton.disabled = !state.sceneReady || (isBetting && !canBet);
+  elements.dealButtonText.textContent = !state.sceneReady
+    ? "Loading 3D table…"
+    : isBetting ? "Deal cards" : state.phase === "settled" ? "New hand" : "Hand in play";
   elements.dealButton.hidden = ["player", "dealing", "dealer"].includes(state.phase);
   elements.hitButton.disabled = !isPlaying;
   elements.standButton.disabled = !isPlaying;
@@ -197,57 +201,35 @@ function render() {
   renderPlayerHands();
   renderHand(elements.dealerHand, state.dealerHand, state.hideHoleCard ? 1 : -1);
   elements.dealerTotal.textContent = displayTotal(state.dealerHand, state.hideHoleCard);
-  animatePendingCard();
+  elements.sceneHandReadout.innerHTML = `
+    <div><span>DEALER</span><strong>${displayTotal(state.dealerHand, state.hideHoleCard) || "Waiting for deal"}</strong></div>
+    ${state.playerHands.map((hand, index) => `<div><span>HAND ${index + 1} · $${hand.wager}</span><strong>${displayTotal(hand.cards)}</strong></div>`).join("")}`;
+  if (tableScene) {
+    state.cardAnimation = tableScene.update({
+      dealerHand: state.dealerHand,
+      playerHands: state.playerHands,
+      hideHoleCard: state.hideHoleCard,
+      phase: state.phase,
+      wager: state.wager,
+      result: elements.message.dataset.result || "",
+    });
+  }
   elements.wins.textContent = state.stats.wins;
   elements.losses.textContent = state.stats.losses;
   elements.pushes.textContent = state.stats.pushes;
   updateChipSelection();
 }
 
-function animatePendingCard() {
-  const pendingDeal = state.pendingDeal;
-  state.pendingDeal = null;
-  if (!pendingDeal) return;
-  const card = document.querySelector(pendingDeal.selector);
-  if (!card) return;
-
-  const shoe = elements.cardShoe.getBoundingClientRect();
-  const destination = card.getBoundingClientRect();
-  card.style.setProperty("--deal-x", `${shoe.left + shoe.width / 2 - destination.left - destination.width / 2}px`);
-  card.style.setProperty("--deal-y", `${shoe.top + shoe.height / 2 - destination.top - destination.height / 2}px`);
-  card.classList.add("is-dealing");
-  elements.table.classList.add("dealer-dealing");
-  state.cardAnimation = new Promise((resolve) => {
-    const timer = window.setTimeout(resolve, CARD_DEAL_DURATION + 100);
-    card.addEventListener("animationend", () => {
-      window.clearTimeout(timer);
-      resolve();
-    }, { once: true });
-  }).finally(() => elements.table.classList.remove("dealer-dealing"));
-}
-
-function pause(ms) {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
-
 async function dealPlayerCard(handIndex) {
   const hand = state.playerHands[handIndex];
-  const cardIndex = hand.cards.length;
   hand.cards.push(drawCard());
-  state.pendingDeal = {
-    selector: `#player-hands [data-hand-index="${handIndex}"][data-card-index="${cardIndex}"]`,
-  };
   render();
   await state.cardAnimation;
   await pause(CARD_DEAL_PAUSE);
 }
 
 async function dealDealerCard() {
-  const cardIndex = state.dealerHand.length;
   state.dealerHand.push(drawCard());
-  state.pendingDeal = {
-    selector: `#dealer-hand [data-card-index="${cardIndex}"]`,
-  };
   render();
   await state.cardAnimation;
   await pause(CARD_DEAL_PAUSE);
@@ -265,6 +247,10 @@ function setMessage(message, result = "") {
   elements.messageText.textContent = message;
   elements.message.dataset.result = result;
   elements.table.dataset.result = result;
+}
+
+function pause(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
 function setWager(value) {
@@ -505,15 +491,6 @@ elements.closeRules.addEventListener("click", () => elements.rulesDialog.close()
 elements.rulesDialog.addEventListener("click", (event) => {
   if (event.target === elements.rulesDialog) elements.rulesDialog.close();
 });
-elements.table.addEventListener("pointermove", (event) => {
-  const bounds = elements.table.getBoundingClientRect();
-  elements.table.style.setProperty("--table-pointer-x", `${event.clientX - bounds.left}px`);
-  elements.table.style.setProperty("--table-pointer-y", `${event.clientY - bounds.top}px`);
-});
-elements.table.addEventListener("pointerleave", () => {
-  elements.table.style.removeProperty("--table-pointer-x");
-  elements.table.style.removeProperty("--table-pointer-y");
-});
 document.addEventListener("keydown", (event) => {
   if (elements.rulesDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key.toLowerCase() === "h") hit();
@@ -524,3 +501,14 @@ document.addEventListener("keydown", (event) => {
 
 readSavedSession();
 render();
+import("./table3d.js")
+  .then(({ createBlackjackScene }) => {
+    tableScene = createBlackjackScene(elements.tableCanvas);
+    state.sceneReady = true;
+    render();
+  })
+  .catch((error) => {
+    console.error("Could not load the 3D blackjack table.", error);
+    elements.sceneError.hidden = false;
+    elements.dealButtonText.textContent = "3D table unavailable";
+  });
