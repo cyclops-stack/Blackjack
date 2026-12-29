@@ -65,25 +65,78 @@ const state = {
 let tableScene = null;
 const soundButton = document.querySelector("#sound");
 let audio;
+let output;
 let enabled = true;
+// Four 320 ms takes, each with a silent edit point between release and landing.
+const TAKE_LENGTH = .320;
+const RELEASE_LENGTH = .136;
+const cardFile = fetch("./audio/deal.wav")
+  .then(response => response.ok ? response.arrayBuffer() : null)
+  .catch(() => null);
+let cardBuffer;
+let cardReady;
+let lastTake = -1;
+
 function unlockAudio() {
   if (!enabled || !window.AudioContext) return;
-  audio ??= new AudioContext();
+  if (!audio) {
+    audio = new AudioContext();
+    output = audio.createGain();
+    output.connect(audio.destination);
+    cardReady = cardFile.then(bytes => bytes && audio.decodeAudioData(bytes))
+      .then(buffer => { cardBuffer = buffer; })
+      .catch(() => { /* Keep the synthesized fallback if decoding fails. */ });
+  }
   if (audio.state === "suspended") audio.resume();
 }
 document.addEventListener("pointerdown", unlockAudio);
+document.addEventListener("pointerup", unlockAudio);
 document.addEventListener("keydown", unlockAudio);
 soundButton.onclick = () => {
   enabled = !enabled;
   soundButton.textContent = enabled ? "Sound on" : "Sound off";
   soundButton.setAttribute("aria-pressed", String(enabled));
   unlockAudio();
+  if (output) output.gain.setTargetAtTime(enabled ? 1 : 0, audio.currentTime, .004);
   effect("chip");
 };
+
+function cardSlice(start, offset, duration, rate, volume) {
+  const source = audio.createBufferSource();
+  source.buffer = cardBuffer;
+  source.playbackRate.value = rate;
+  const gain = audio.createGain();
+  gain.gain.value = volume;
+  source.connect(gain).connect(output);
+  source.start(start, offset, duration);
+}
+
+function dealSound() {
+  if (!enabled || !audio) return;
+  if (!cardBuffer) return effect("deal");
+  const take = lastTake < 0 ? Math.floor(Math.random()*4)
+    : (lastTake + 1 + Math.floor(Math.random()*3)) % 4;
+  lastTake = take;
+  const start = audio.currentTime;
+  const rate = .97 + Math.random() * .06;
+  const volume = .68 + Math.random() * .09;
+  const offset = take * TAKE_LENGTH;
+  const flight = elements.table.classList.contains("classic") ? .27 : tableScene.dealDuration;
+  // The contact transient is about 90 ms into the second slice.
+  const landing = Math.max(RELEASE_LENGTH / rate, flight - .11);
+  cardSlice(start, offset, RELEASE_LENGTH, rate, volume);
+  cardSlice(start + landing, offset + RELEASE_LENGTH, TAKE_LENGTH - RELEASE_LENGTH, rate, volume);
+}
 
 function effect(kind) {
   if (!enabled || !audio) return;
   const shuffle = kind === "shuffle";
+  if (shuffle && cardBuffer) {
+    for (let i = 0; i < 6; i++) {
+      cardSlice(audio.currentTime + i * .023, (i % 4) * TAKE_LENGTH, RELEASE_LENGTH, 1.2 + Math.random() * .3, .38);
+    }
+    return;
+  }
   const paper = shuffle || kind === "deal";
   const count = shuffle ? 12 : kind === "blackjack" ? 9 : kind === "win" ? 5 : paper ? 1 : 2;
   for (let i=0; i<count; i++) {
@@ -92,7 +145,7 @@ function effect(kind) {
     const gain = audio.createGain();
     gain.gain.setValueAtTime(shuffle ? .055 : .095,start);
     gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
-    gain.connect(audio.destination);
+    gain.connect(output);
     let source;
     if (paper) {
       const noise = audio.createBuffer(1,Math.ceil(audio.sampleRate*duration),audio.sampleRate);
@@ -340,16 +393,16 @@ function render() {
 async function dealPlayerCard(handIndex) {
   const hand = state.playerHands[handIndex];
   hand.cards.push(drawCard());
-  effect("deal");
   render();
+  dealSound();
   await state.cardAnimation;
   await pause(CARD_DEAL_PAUSE);
 }
 
 async function dealDealerCard() {
   state.dealerHand.push(drawCard());
-  effect("deal");
   render();
+  dealSound();
   await state.cardAnimation;
   await pause(CARD_DEAL_PAUSE);
 }
@@ -388,7 +441,6 @@ async function startRound() {
     elements.betAmount.focus();
     return;
   }
-  effect("shuffle");
   elements.cameraView.value="player";
   tableScene?.setView("player");
   state.wager = amount;
@@ -404,6 +456,11 @@ async function startRound() {
   state.splitUsed = false;
   render();
   saveSession();
+  if (enabled && audio) {
+    if (!cardBuffer) await Promise.race([cardReady, pause(100)]);
+    effect("shuffle");
+    await pause(260);
+  }
   await dealPlayerCard(0);
   await dealDealerCard();
   await dealPlayerCard(0);

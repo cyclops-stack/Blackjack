@@ -903,6 +903,7 @@ export function createBlackjackScene(canvas) {
 
   return {
     update,
+    dealDuration: CARD_DEAL_MS / 1000,
     zoom,
     setView,
     dispose() {
