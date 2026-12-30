@@ -1,0 +1,94 @@
+body {background:#101011;color:#fff}
+.page-shell {padding:0;max-width:none}
+main {display:block}
+.brand,.game-heading h1,.footer,.control-footnote,.balance-currency,.bet-limits,.button-shortcut,.button-arrow,.rules-icon {display:none}
+.topbar,.game-heading {position:absolute;top:0;z-index:9;height:42px;padding:0 14px;margin:0;border:none;background:none;gap:14px}
+.game-heading {left:0}
+.topbar {right:0;width:auto}
+.rules-link,.views button {font:600 12px system-ui;color:#eee}
+.views {background:#121212;border:1px solid #ffffff30}
+.views button[aria-pressed=true] {background:#367336;color:white}
+.table-stage {border-radius:0}
+.table-stage.classic {height:calc(100svh - 122px);min-height:505px;background:radial-gradient(ellipse at top,#47403a,#111 85%);overflow:hidden}
+.classic:before,.classic:after,.felt-board:before,.felt-board:after {content:"";position:absolute;pointer-events:none}
+.classic:before,.classic:after,.felt-board:before {
+ inset:-10% -5% 0;border-radius:0 0 50% 50% / 0 0 68% 68%;
+ background:linear-gradient(#050505 12%,transparent 50%),repeating-linear-gradient(93deg,#ffffff06 0 1px,transparent 2px 4px),#211e1c;
+ box-shadow:inset 0 -5px 12px #000b,0 2px 6px black}
+.classic:after {inset:-10% -3% 4%;background:linear-gradient(#000 12%,transparent 65%),repeating-linear-gradient(98deg,#31150333 1px,transparent 3px 8px),linear-gradient(90deg,#532809,#b87439,#703308,#be8247,#572309);box-shadow:inset 0 -3px 5px #ffce86,0 4px 8px #000}
+.felt-board {inset:0;z-index:1;display:block;--w:clamp(52px,min(9svh,10vw),92px)}
+.felt-board:before {inset:-10% 0 10%;background:linear-gradient(#010302 10%,transparent 35%),url(grain.svg),radial-gradient(ellipse,#118332,#00501b 70%,#002b11);box-shadow:inset 0 0 40px #001806,0 3px 5px #291004}
+.felt-board:after {inset:0;background:linear-gradient(#000b,transparent 22%);z-index:-1}
+.rack {position:absolute;left:50%;transform:translateX(-50%) perspective(300px) rotateX(24deg);top:5%;width:30%;height:14%;display:flex;padding:5px;gap:1%;background:#24160f;border:5px ridge #80502c;border-radius:10px;box-shadow:0 5px 10px #0009}
+.rack i {flex:1;border-radius:25%;background:linear-gradient(90deg,#0008,#fff4,transparent,#0009),repeating-linear-gradient(#0006 0 1px,transparent 1px 4px),var(--c,#c8d3dc);box-shadow:0 3px 3px #000}
+.rack i:nth-child(n+3){--c:#b62332}
+.rack i:nth-child(n+5){--c:#d3a43a}
+.rack i:nth-child(n+7){--c:#118444}
+.rack i:nth-child(n+9){--c:#252526}
+.down,.shoe-art {background:repeating-conic-gradient(#be2541 0 25%,#e56b77 0 50%) 0 0/5px 5px;border:4px solid ivory;box-shadow:inset 0 0 0 2px #af1939,0 4px 7px #0008}
+.discard,.shoe-art {position:absolute;top:16%;width:var(--w);aspect-ratio:5/7;display:grid;place-items:center;border-radius:5px;transform:rotate(23deg) skewY(-9deg) scaleY(.77);box-shadow:0 12px #ccc,0 17px 4px #171010}
+.discard {left:10%}
+.shoe-art {left:auto;right:12%;box-shadow:0 -18px #ded6c8,0 -55px #b7afa2,0 -48px 0 10px #151312,0 9px 0 8px #271b1b}
+.limits {position:absolute;left:21%;top:16%;transform:rotate(-13deg);background:#211f17;border:3px ridge #bf9957;padding:.5em 1em;font:bold clamp(10px,1.2vw,20px)/1.5 monospace;color:#f7e6bf;box-shadow:0 5px 6px #0008}
+#house-row,#seat-row,.felt-logo {position:absolute;left:0;width:100%;transform:translateY(-50%)}
+#house-row {top:32%}
+#seat-row {top:70%}
+.seat {grid-template-columns:minmax(0,1fr);gap:3px}
+.seat-label-flat {color:white;text-shadow:0 1px 3px black;font-size:12px}
+.seat-label-flat strong {background:#161612;border:1px solid #cca86d}
+.turn strong {background:#41851b}
+.outline-card {border:1px solid #fff3;background:#0001;color:#fff3}
+.felt-logo {top:51%;color:#ffe9ac99;font:700 clamp(10px,1vw,17px) Georgia}
+.felt-logo b {display:block;font:italic bold clamp(30px,6svh,66px)/1 Georgia;letter-spacing:-2px;color:#c2f5bc80}
+.classic .round-message {bottom:11%;background:#082f13eb;border:1px solid #f3d09188;color:ivory;z-index:4;padding:6px 16px}
+.game-controls {position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:82px;padding:0 2vw;background:linear-gradient(#242424,#121212);border:0;border-radius:0;gap:0}
+.bankroll-card,.bet-card,.action-card {padding:0;margin:0;border:none;background:none;box-shadow:none}
+.balance-line {font:bold 23px system-ui;margin:0;color:#cef590}
+.control-label {font:600 10px system-ui;color:#d4d2c9}
+.action-card {grid-area:1/2;z-index:3}
+.action-buttons {display:flex;gap:12px;align-items:center}
+.action-buttons:has(.primary:not([hidden])) .secondary,.action-button[hidden] {display:none}
+.action-button.secondary,.action-button.primary {display:grid;place-items:center;padding:0;width:62px;height:62px;border-radius:50%;border:3px double #ffe699;background:radial-gradient(at 45% 20%,#a1cb39,#32750f 80%);color:white;font:700 13px system-ui;box-shadow:0 3px 6px #000;text-shadow:0 1px 3px #0008}
+#stand-button {order:-1;background:linear-gradient(#fa6858,#a41813)}
+#double-button {background:linear-gradient(#f5cc3c,#b57806)}
+#split-button {background:linear-gradient(#5394c0,#164268)}
+#deal-button {width:164px;height:54px;border-radius:30px;font-size:17px}
+.action-button:hover:enabled,.chip:hover {filter:brightness(1.2)}
+.bet-card {grid-area:1/3;justify-self:end;display:grid;grid-template-columns:auto auto;column-gap:14px;align-items:center}
+.bet-heading {margin:0;justify-content:center}
+.bet-picker {height:32px;margin:0;display:flex;background:#111;border:1px solid #ffffff33;border-radius:16px}
+.step-button {width:30px;height:30px;padding:0;background:none;color:white}
+.bet-value,#bet-amount {font:bold 14px system-ui;color:white;width:40px}
+.bet-value {width:54px}
+.chip-row {grid-area:1/2/3/3;margin:0}
+.chip,.chip.selected,.chip:hover {width:44px;height:44px;border-radius:50%;background:repeating-conic-gradient(white 0 12deg,var(--chip) 12deg 36deg);border:2px solid var(--chip);display:grid;place-items:center;box-shadow:0 3px 4px black;padding:0}
+.chip-25 {--chip:#cf2437}.chip-50 {--chip:#1967ab}.chip-100 {--chip:#178042}.chip-500 {--chip:#252425}
+.chip span {display:grid;place-items:center;width:31px;height:31px;border-radius:50%;background:ivory;color:#171717;border:2px solid var(--chip);font:bold 11px system-ui}
+.chip.selected {outline:2px solid gold;outline-offset:2px;transform:translateY(-4px)}
+.session-stats {height:40px;margin:0;padding:0 2vw;background:#101010;border:none}
+@media(max-width:980px){
+ .bet-card {display:flex;flex-direction:column;gap:5px}
+ .bet-heading {display:none}
+ .chip,.chip.selected,.chip:hover {width:36px;height:36px}
+ .chip span {width:27px;height:27px;font-size:10px}
+}
+@media(max-width:760px){
+ .table-stage.classic {height:calc(100svh - 190px);min-height:495px}
+ .game-controls {height:150px;grid-template-columns:1fr auto;grid-template-rows:68px 82px;padding:0 4vw}
+ .action-card {grid-area:1/1/2/3;justify-self:center}
+ .bet-card {grid-area:2/2}
+ .bankroll-card {grid-area:2/1}
+ .rack {top:9%;height:10%;width:40%}
+ .limits {display:none}
+ .discard {left:6%}
+ .shoe-art {right:7%;top:21%}
+ .topbar,.game-heading {padding:0 5px;gap:7px}
+ .views button,.rules-link {padding:5px;font-size:11px}
+ .felt-logo small {font-size:10px}
+ .session-stats {gap:6px}
+ .stat-icon,.stat-divider {display:none}
+}
+#deal-button[hidden] {display:none}
+.chip span {transform:none;inset:auto}
+.felt-logo b {font-size:clamp(30px,min(6svh,9vw),66px);margin-bottom:5px}
+@media(max-width:760px){.action-buttons {gap:7px}}

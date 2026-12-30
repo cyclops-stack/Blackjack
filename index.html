@@ -9,6 +9,7 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="club.css">
+    <link rel="stylesheet" href="casino.css">
     <script type="importmap">
       {
         "imports": {
@@ -43,8 +44,11 @@
         <section class="table-stage classic" id="blackjack-table" aria-label="Blackjack table">
           <div class="felt-board">
             <div class="shoe-art" aria-hidden="true"></div>
+            <div class="rack" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="limits">MIN　$25<br>MAX $500</div>
+            <div class="discard down" aria-hidden="true"></div>
             <div id="house-row"></div>
-            <div class="felt-logo"><span>♠</span>BLACKJACK PAYS 3 TO 2<small>Dealer stands on all 17s</small></div>
+            <div class="felt-logo"><b>Blackjack</b>BLACKJACK PAYS 3 TO 2<small>Dealer stands on all 17s</small></div>
             <div id="seat-row"></div>
           </div>
           <canvas id="table-canvas" aria-label="Three-dimensional blackjack table with a dealer, card shoe, and dealt cards"></canvas>
