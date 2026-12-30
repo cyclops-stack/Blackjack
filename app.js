@@ -234,7 +234,7 @@ function drawCard() {
   return state.deck.pop();
 }
 
-function handValue(hand) {
+function scoreHand(hand) {
   let total = 0;
   let aces = 0;
   for (const card of hand) {
@@ -249,7 +249,16 @@ function handValue(hand) {
     total -= 10;
     aces -= 1;
   }
-  return total;
+  return { total, soft: aces > 0 };
+}
+
+function handValue(hand) {
+  return scoreHand(hand).total;
+}
+
+function visibleTotal(hand) {
+  const { total, soft } = scoreHand(hand);
+  return soft && total < 21 ? `${total - 10}/${total}` : String(total);
 }
 
 function isBlackjack(hand) {
@@ -274,8 +283,8 @@ function renderHand(container, hand, hiddenIndex = -1) {
 
 function displayTotal(hand, hideHoleCard = false) {
   if (!hand.length) return "";
-  if (hideHoleCard) return `Showing ${handValue([hand[0]])}`;
-  return `Total ${handValue(hand)}`;
+  if (hideHoleCard) return `Showing ${visibleTotal([hand[0]])}`;
+  return `Total ${visibleTotal(hand)}`;
 }
 
 function canSplit(hand = state.playerHands[state.activeHandIndex]) {
@@ -292,7 +301,7 @@ function renderPlayerHands() {
     return `<div class="player-hand-slot${active ? " active-hand" : ""}" aria-label="Hand ${index + 1}">
       <span class="hand-caption">${active ? "YOUR TURN · " : ""}HAND ${index + 1} · $${hand.wager}</span>
       <div class="hand-row player-hand">${cards}</div>
-      <span class="hand-total">Total ${handValue(hand.cards)}${hand.stood && handValue(hand.cards) > 21 ? " · Bust" : ""}</span>
+      <span class="hand-total">Total ${visibleTotal(hand.cards)}${hand.stood && handValue(hand.cards) > 21 ? " · Bust" : ""}</span>
     </div>`;
   }).join("");
 }
@@ -312,7 +321,7 @@ const seatRow = document.querySelector("#seat-row");
 const seen = new WeakSet();
 
 function layoutHand(cards, label, active, hidden = false) {
-  const total = hidden ? handValue(cards.slice(0,1)) : handValue(cards);
+  const total = visibleTotal(hidden ? cards.slice(0, 1) : cards);
   const faces = cards.map((card, i) => {
     const fresh = !seen.has(card);
     seen.add(card);
@@ -350,7 +359,7 @@ function render() {
   elements.doubleButton.disabled = !isPlaying || !state.canDouble || !hand || state.bankroll < hand.wager;
   elements.splitButton.disabled = !canSplit(hand);
   elements.actionHint.textContent = state.phase === "dealing"
-    ? "Dealer is dealing the cards…"
+    ? (state.playerHands[0]?.cards.length ? "Dealer is dealing the cards…" : "Shuffling…")
     : isPlaying
     ? `Hand ${state.activeHandIndex + 1} · wager $${hand.wager.toLocaleString("en-US")} · choose your move`
     : isBetting && !canBet
@@ -446,7 +455,7 @@ async function startRound() {
   state.wager = amount;
   state.bankroll -= amount;
   state.wager = Math.min(state.wager, Math.min(MAX_BET, Math.max(MIN_BET, state.bankroll)));
-  if (state.deck.length === 0) state.deck = createDeck();
+  state.deck = createDeck();
   state.playerHands = [{ cards: [], wager: amount, splitAces: false, stood: false }];
   state.dealerHand = [];
   state.phase = "dealing";
@@ -454,13 +463,15 @@ async function startRound() {
   state.canDouble = true;
   state.activeHandIndex = 0;
   state.splitUsed = false;
+  setMessage("Dealer is shuffling…");
   render();
   saveSession();
   if (enabled && audio) {
     if (!cardBuffer) await Promise.race([cardReady, pause(100)]);
     effect("shuffle");
-    await pause(260);
   }
+  await pause(600);
+  setMessage("Dealer is dealing…");
   await dealPlayerCard(0);
   await dealDealerCard();
   await dealPlayerCard(0);
